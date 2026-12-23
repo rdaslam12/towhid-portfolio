@@ -17,12 +17,12 @@ const links = ['Projects','Fragments','Photography','About']
 const img = id=>'media/'+id+'.jpg'
 const titles = ['Red chiffon','River crossing','After the rain','Fisherman','Kite season','Lotus pond','Between rounds','Overhead','The steps','Above the clouds','Monsoon','Window light','In passing','Last train','On the line']
 const projects = [
-  ['What’s Your Peace?',9,'DuUs5obQkJc'],
-  ['Mach Bhujungbhajung',1,'7V2bK4MjUB0'],
-  ['Our Little Forever',0,'ZrT9g-L83gY'],
-  ['Little Bangla',13,'Xfly5sURLtk'],
-  ['Bibhishika',11,'nov7m4Q22Pk']
-].map(([title,id,yt],index)=>({title,id,yt,index,type:'Short film'}))
+  ['whats-your-peace','What’s Your Peace?',9,'DuUs5obQkJc'],
+  ['mach-bhujungbhajung','Mach Bhujungbhajung',1,'7V2bK4MjUB0'],
+  ['our-little-forever','Our Little Forever',0,'ZrT9g-L83gY'],
+  ['little-bangla','Little Bangla',13,'Xfly5sURLtk'],
+  ['bibhishika','Bibhishika',11,'nov7m4Q22Pk']
+].map(([projectId,title,id,yt],index)=>({projectId,title,id,yt,index,type:'Short film'}))
 const photos = [10,7,8,3,14,5,4,1,0].map(id=>({id,title:titles[id],type:'Photograph'}))
 const fragments = [
  {id:12,type:'Cut',title:'On the beat',clip:'warm',note:'Watch the red move from the road to the fabric. The colour holds the cut together while the subject changes.'},
@@ -36,10 +36,75 @@ const fragments = [
 ]
 const byId = (list,n)=>list.find(x=>x.id===n)
 const reel = {id:9,title:'Showreel',type:'Film',source:sourceReel}
+const pageTitles = {
+  index: 'Towhid Aslam · Film & Photography',
+  projects: 'Films · Towhid Aslam',
+  project: 'Film · Towhid Aslam',
+  about: 'About · Towhid Aslam',
+  connect: 'Connect · Towhid Aslam'
+}
 document.body.className = home?'home':page
-document.title = home?'Towhid Aslam — Film & Photography':(page==='project'?'Project':links.find(l=>l.toLowerCase()===page))+' — Towhid Aslam'
-$('header').innerHTML = '<a class="logo" href="index.html" aria-label="Towhid Aslam home">'+logo+'</a><nav>'+links.map(l=>'<a href="'+l.toLowerCase()+'.html" '+(page===l.toLowerCase()||page==='project'&&l==='Projects'?'aria-current="page"':'')+'>'+l+'</a>').join('')+'</nav><a class="contact" aria-label="Email Towhid" href="mailto:'+email+'">'+envelope+'<span>Get in touch</span></a>'
-$('footer').innerHTML = home?'<div class="location"><i></i>Dhaka, BD <time></time></div><button id="shuffle">'+shuffle+' Shuffle</button><button id="view">'+grid+' Grid view</button>':'<a href="index.html">Towhid Aslam</a><a href="mailto:'+email+'">'+email+'</a>'
+document.title = pageTitles[page] || 'Towhid Aslam · Film & Photography'
+const activeNavKey = home ? 'home' : (page === 'project' || page === 'projects' ? 'films' : page)
+const navItems = [
+  { key: 'home', label: 'Home', href: 'index.html' },
+  { key: 'films', label: 'Films', href: 'projects.html' },
+  { key: 'about', label: 'About', href: 'about.html' },
+  { key: 'connect', label: 'Connect', href: 'connect.html' }
+]
+$('header').innerHTML =
+  '<nav class="site-rail" aria-label="Primary">' +
+  navItems
+    .map(
+      item =>
+        '<a class="rail-tab" data-nav-key="' +
+        item.key +
+        '" href="' +
+        item.href +
+        '"' +
+        (item.key === activeNavKey ? ' aria-current="page"' : '') +
+        '><span class="rail-leaf"><span class="rail-label">' +
+        item.label +
+        '</span></span></a>'
+    )
+    .join('') +
+  '</nav>'
+;(function initNavFold() {
+  const tabs = document.querySelectorAll('.rail-tab')
+  let prevKey = null
+  try {
+    prevKey = sessionStorage.getItem('ws_prev_nav_key')
+    sessionStorage.setItem('ws_prev_nav_key', activeNavKey)
+  } catch (_) {}
+
+  function triggerFold(tab) {
+    if (!tab) return
+    tabs.forEach(t => t.classList.remove('is-folding'))
+    void tab.offsetWidth
+    tab.classList.add('is-folding')
+  }
+
+  if (prevKey && prevKey !== activeNavKey) {
+    triggerFold(document.querySelector('.rail-tab[aria-current="page"]'))
+  }
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const key = tab.dataset.navKey
+      if (key) {
+        tabs.forEach(t => {
+          if (t === tab) t.setAttribute('aria-current', 'page')
+          else t.removeAttribute('aria-current')
+        })
+        try {
+          sessionStorage.setItem('ws_prev_nav_key', activeNavKey)
+        } catch (_) {}
+      }
+      triggerFold(tab)
+    })
+  })
+})()
+$('footer').innerHTML = home?'<div class="location"><i></i>Dhaka, BD <time></time></div><a href="mailto:'+email+'">'+email+'</a>':'<a href="index.html">Towhid Aslam</a><a href="mailto:'+email+'">'+email+'</a>'
 function picture(item,preview=true){
  return '<img draggable="false" alt="'+item.title+'" src="'+img(item.id)+'">'+(preview&&item.clip?'<video playsinline muted loop preload="none" src="media/'+item.clip+'.mp4"></video>':'')+(item.clip||item.source||item.yt?'<span class="play">'+play+'</span>':'')
 }
@@ -55,20 +120,37 @@ function selectItem(a,list){
  if(a.yt){location.href='project.html?id='+a.index;return}
  show(a,list)
 }
+function stopPlayback(){
+ viewer.querySelectorAll('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load()})
+ viewer.querySelectorAll('iframe').forEach(f=>{f.src='about:blank';f.remove()})
+}
 let opener
 function show(a,list=[a]){
  if(!viewer.open){opener=document.activeElement;viewer.showModal();document.documentElement.classList.add('locked')}
+ stopPlayback()
  const ix=list.indexOf(a)
  const clip=a.source||a.clip&&'media/'+a.clip+'.mp4'
- viewer.innerHTML='<div class="viewerTop"><span>'+a.type+'</span><button aria-label="Close">'+cross+'</button></div><div class="screen">'+
- (clip?'<video playsinline controls autoplay '+(a.clip?'loop':'')+' poster="'+img(a.id)+'" src="'+clip+'"></video>':'<img alt="'+a.title+'" src="'+img(a.id)+'">')+
- '</div><div class="details"><div><h2>'+a.title+'</h2>'+(a.note?'<p>'+a.note+'</p>':'')+'<small>'+(a.source?'Portfolio reel':'Visual study · Sample media')+'</small></div>'+
+ const desc=a.description||a.note||''
+ const poster=a.src||img(a.id)
+ const media=a.yt
+  ?'<iframe title="'+a.title+'" src="https://www.youtube-nocookie.com/embed/'+a.yt+'?autoplay=1&playsinline=1&rel=0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>'
+  :clip
+   ?'<video playsinline controls autoplay '+(a.clip?'loop':'')+' poster="'+poster+'" src="'+clip+'"></video>'
+   :'<img alt="'+a.title+'" src="'+poster+'">'
+ const meta=a.source?'Portfolio reel':a.yt?'Short film':'Visual study · Sample media'
+ viewer.innerHTML='<div class="viewerTop"><span>'+a.type+'</span><button aria-label="Close">'+cross+'</button></div><div class="viewerBody"><div class="screen">'+media+'</div><div class="viewerNote">'+(desc?'<p>'+desc+'</p>':'')+'</div></div><div class="details"><div><h2>'+a.title+'</h2><small>'+meta+'</small></div>'+
  (list.length>1?'<div class="pager"><button class="prev">Prev</button> <span>'+(ix+1)+' / '+list.length+'</span> <button class="next">Next</button></div>':'')+'</div>'
  const v=viewer.querySelector('video')
- if(a.source){
+ if(v){
+  const startPromise=v.play()
+  if(startPromise&&typeof startPromise.catch==='function'){
+   startPromise.catch(()=>{v.muted=true;v.play().catch(()=>{})})
+  }
+ }
+ if(a.source&&v){
   const fallback=()=>{
    if(!v.isConnected||v.readyState>=2||v.dataset.switched)return
-   v.dataset.switched='true';v.src='media/reel.mp4'
+   v.dataset.switched='true';v.src=a.fallbackSource||'media/reel.mp4'
    viewer.querySelector('small').innerHTML='Sample montage · <a target="_blank" rel="noopener" href="'+sourceReel+'">Open original reel</a>'
    v.play().catch(()=>{})
   }
@@ -82,98 +164,51 @@ function show(a,list=[a]){
   viewer.querySelector('.prev').onclick=()=>step(-1)
   viewer.querySelector('.next').onclick=()=>step(1)
  }
- viewer.onkeydown=e=>{if(list.length>1&&e.target.tagName!=='VIDEO'){if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}}
+ viewer.onkeydown=e=>{if(list.length>1&&e.target.tagName!=='VIDEO'&&e.target.tagName!=='IFRAME'){if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}}
  let start
  viewer.ontouchstart=e=>{start=e.touches[0].clientX}
- viewer.ontouchend=e=>{let dist=e.changedTouches[0].clientX-start;if(list.length>1&&e.target.tagName!=='VIDEO'&&Math.abs(dist)>60)step(dist<0?1:-1)}
+ viewer.ontouchend=e=>{let dist=e.changedTouches[0].clientX-start;if(list.length>1&&e.target.tagName!=='VIDEO'&&e.target.tagName!=='IFRAME'&&Math.abs(dist)>60)step(dist<0?1:-1)}
  viewer.querySelector('button').focus({preventScroll:true})
 }
-viewer.onclose=()=>{viewer.innerHTML='';document.documentElement.classList.remove('locked');opener?.focus({preventScroll:true})}
-viewer.onclick=e=>{if(e.target===viewer||e.target.className==='screen') viewer.close()}
+viewer.onclose=()=>{stopPlayback();viewer.innerHTML='';document.documentElement.classList.remove('locked');opener?.focus({preventScroll:true})}
+viewer.onclick=e=>{if(e.target===viewer||e.target.classList.contains('screen')||e.target.classList.contains('viewerBody'))viewer.close()}
 function canvas(){
- const clock=()=> $('time').textContent=new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Dhaka',hour:'2-digit',minute:'2-digit',hour12:true})
- clock();setInterval(clock,10000)
- const photo=id=>byId(photos,id)
- const items=[projects[1],photo(10),projects[4],photo(0),photo(8),fragments[0],photo(7),projects[0]]
- const pool=[photo(3),photo(5),photo(14),fragments[1],fragments[2],fragments[7],projects[3],projects[2]]
- main.innerHTML='<div class="desk"><div class="identity"><h1>Towhid <em>Aslam</em>'+star+'</h1></div><div class="pieces"></div><div class="hint">drag me<svg viewBox="0 0 78 40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"><path d="M72 1Q60 38 5 27M15 19L4 27 15 36"/></svg></div></div>'
- $('.contact').outerHTML='<button class="reel">'+play+' Play reel</button>'
- $('.reel').onclick=()=>show(reel)
- let z=5,gridMode=false
- const styles=['wide','print','negative','portrait','print taped','speed','print','wide']
- function lay(){
-  $('.pieces').innerHTML=items.map((a,i)=>'<button aria-label="'+a.title+', '+a.type+'" class="piece p'+i+' '+styles[i]+(a.clip?' hasClip':'')+'"><span class="printArea"><span class="media">'+picture(a)+'</span></span><span class="label">'+a.title+'</span></button>').join('')
-  document.querySelectorAll('.piece').forEach((el,i)=>{
-   const item=items[i]
-   let start,dx=0,dy=0,dragged=false
-   el.onpointerdown=e=>{
-    dragged=false
-    if(gridMode||e.button!==0||e.pointerType==='touch')return
-    el.setPointerCapture(e.pointerId)
-    start={x:e.clientX-dx,y:e.clientY-dy}
-   }
-   el.onpointermove=e=>{
-    if(!start)return
-    let x=e.clientX-start.x,y=e.clientY-start.y
-    if(!dragged&&Math.hypot(x-dx,y-dy)<5)return
-    if(!dragged){el.style.zIndex=++z;el.classList.add('moving');$('.hint').hidden=true}
-    dragged=true
-    const rect=$('.desk').getBoundingClientRect()
-    dx=Math.max(el.offsetWidth/2-el.offsetLeft,Math.min(x,rect.width-el.offsetLeft-el.offsetWidth/2))
-    dy=Math.max(el.offsetHeight/2-el.offsetTop,Math.min(y,rect.height-el.offsetTop-el.offsetHeight/2))
-    el.style.translate=dx+'px '+dy+'px'
-   }
-   el.onlostpointercapture=el.onpointerup=el.onpointercancel=()=>{start=null;el.classList.remove('moving')}
-   el.onclick=e=>{if(dragged&&e.detail){dragged=false;return}selectItem(item,item.type==='Photograph'?photos:fragments)}
-  })
-  previews()
- }
- lay()
- $('#shuffle').onclick=()=>{
-  const all=[...items,...pool]
-  for(let j=all.length-1;j>0;j--){let k=Math.floor(Math.random()*(j+1));[all[j],all[k]]=[all[k],all[j]]}
-  const picked=[]
-  for(let a of all){if(!picked.some(x=>x.id===a.id))picked.push(a);if(picked.length===8)break}
-  items.splice(0,8,...picked);pool.splice(0,8,...all.filter(x=>!items.includes(x)))
-  lay();$('.hint').hidden=false
- }
- $('#view').onclick=()=>{
-  gridMode=!gridMode;$('.desk').classList.toggle('ordered',gridMode)
-  $('#view').innerHTML=gridMode?scatter+' Scatter':grid+' Grid view'
-  lay()
+ if(window.renderWorkspace&&window.WORKSPACE_CONFIG){
+  window.renderWorkspace(main,window.WORKSPACE_CONFIG,{show,reel,projects,photos,fragments,byId,img,play})
  }
 }
 function gallery(){
- const films=page==='projects',stills=page==='photography'
- const list=films?projects:stills?photos:fragments
- const heading=films?'Projects':stills?'Photography':'Fragments'
- main.innerHTML='<div class="galleryHead"><h1>'+heading+'<span>.</span></h1><div class="filters"></div></div><div class="gallery"></div>'
- const filters=films?['Gallery','List']:stills?['Gallery','Full screen']:['All','Shots','Cuts','Framegrabs']
+ const list=projects
+ main.innerHTML='<div class="galleryHead"><h1>Films<span>.</span></h1><div class="filters"></div></div><div class="gallery"></div>'
+ const filters=['Gallery','List']
  function render(filter){
-  const chosen=!stills&&!films&&filter!=='All'?list.filter(x=>x.type+'s'===filter):list
   $('.gallery').className='gallery'+(filter==='List'?' list':'')
-  $('.gallery').innerHTML=chosen.map((a,i)=>'<button aria-label="'+a.title+', '+a.type+'" class="work '+(a.clip?'hasClip':'')+'"><span class="media">'+picture(a)+'</span><span class="caption"><span>'+a.title+'</span>'+(!stills?'<small>'+a.type+'</small>':'')+'</span></button>').join('')
-  document.querySelectorAll('.work').forEach((el,i)=>el.onclick=()=>selectItem(chosen[i],chosen))
+  $('.gallery').innerHTML=list.map((a,i)=>'<button aria-label="'+a.title+', '+a.type+'" class="work '+(a.clip?'hasClip':'')+'"><span class="media">'+picture(a)+'</span><span class="caption"><span>'+a.title+'</span><small>'+a.type+'</small></span></button>').join('')
+  document.querySelectorAll('.work').forEach((el,i)=>el.onclick=()=>selectItem(list[i],list))
   previews()
   document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===filter))
  }
- filters.forEach(f=>{const btn=document.createElement('button');btn.textContent=f;btn.onclick=()=>f==='Full screen'?show(photos[0],photos):render(f);$('.filters').append(btn)})
+ filters.forEach(f=>{const btn=document.createElement('button');btn.textContent=f;btn.onclick=()=>render(f);$('.filters').append(btn)})
  render(filters[0])
 }
 function project(){
  const a=projects[Number(new URLSearchParams(location.search).get('id'))]||projects[0]
  const next=projects[(a.index+1)%projects.length]
- document.title=a.title+' — Towhid Aslam'
- main.innerHTML='<div class="breadcrumb"><a href="projects.html">All projects</a><span>Sample cover · '+a.type+'</span></div><h1>'+a.title+'</h1><button class="film" aria-label="Play '+a.title+'"><img alt="" src="'+img(a.id)+'"><span>'+play+' Play film</span></button><div class="info"><p>Direction &amp; editing<br><b>Towhid Aslam</b></p><a target="_blank" rel="noopener" href="https://youtu.be/'+a.yt+'">Watch on YouTube</a></div><a class="nextFilm" href="project.html?id='+next.index+'">Next film <em>'+next.title+'</em></a>'
+ document.title=a.title+' · Towhid Aslam'
+ main.innerHTML='<div class="breadcrumb"><a href="projects.html">All films</a><span>Sample cover · '+a.type+'</span></div><h1>'+a.title+'</h1><button class="film" aria-label="Play '+a.title+'"><img alt="" src="'+img(a.id)+'"><span>'+play+' Play film</span></button><div class="info"><p>Direction &amp; editing<br><b>Towhid Aslam</b></p><a target="_blank" rel="noopener" href="https://youtu.be/'+a.yt+'">Watch on YouTube</a></div><a class="nextFilm" href="project.html?id='+next.index+'">Next film <em>'+next.title+'</em></a>'
  $('.film').onclick=()=>{
   $('.film').outerHTML='<iframe title="'+a.title+'" class="film" src="https://www.youtube-nocookie.com/embed/'+a.yt+'?autoplay=1&playsinline=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>'
  }
 }
 function about(){
- main.innerHTML='<div class="aboutImage"><img src="'+img(2)+'" alt="Dhaka through a rain-streaked window"><span>Dhaka, Bangladesh</span></div><article><h1>Hi, I’m <em>Towhid.</em></h1><p>I’m a filmmaker and editor based in Dhaka. I shoot documentaries, short films and the occasional fifteen seconds that take an entire day to get right.</p><p>I studied computer science at North South University. When I’m away from the camera, I build tools for the parts of editing I wish were easier, like adding Bangla captions.</p><p>Some of my favourite things here last only a few seconds. You’ll find those in <a href="fragments.html">Fragments</a>.</p><div><a href="mailto:'+email+'">Email</a><a href="https://instagram.com/rd.aslam_12">Instagram</a><a href="https://github.com/rdaslam12">GitHub</a></div></article>'
+ main.innerHTML='<div class="aboutImage"><img src="'+img(2)+'" alt="Dhaka through a rain-streaked window"><span>Dhaka, Bangladesh</span></div><article><h1>Hi, I’m <em>Towhid.</em></h1><p>I’m a filmmaker and editor based in Dhaka. I shoot documentaries, short films and the occasional fifteen seconds that take an entire day to get right.</p><p>I studied computer science at North South University. When I’m away from the camera, I build tools for the parts of editing I wish were easier, like adding Bangla captions.</p><div><a href="mailto:'+email+'">Email</a><a target="_blank" rel="noopener" href="https://www.instagram.com/rd.aslam_12/">Instagram</a><a target="_blank" rel="noopener" href="https://github.com/rdaslam12">GitHub</a></div></article>'
+}
+function connect(){
+ main.innerHTML='<section class="connectPage"><h1>Connect<span>.</span></h1><p class="connectNote">Based in Dhaka, Bangladesh. Available for documentary filmmaking, editing and creative collaborations.</p><ul class="connectList"><li><span>Email</span><a href="mailto:'+email+'">'+email+'</a></li><li><span>Instagram</span><a target="_blank" rel="noopener" href="https://www.instagram.com/rd.aslam_12/">@rd.aslam_12</a></li><li><span>GitHub</span><a target="_blank" rel="noopener" href="https://github.com/rdaslam12">github.com/rdaslam12</a></li><li><span>Letterboxd</span><a target="_blank" rel="noopener" href="https://letterboxd.com/RdAslam/">letterboxd.com/RdAslam</a></li></ul></section>'
 }
 if(home)canvas()
 else if(page==='project')project()
 else if(page==='about')about()
+else if(page==='connect')connect()
 else gallery()
 

@@ -8,12 +8,11 @@
  .about article p{font-size:1rem}
 }
 @media(max-width:760px){
- header{height:108px;align-items:flex-start;padding:13px 5vw 0}
- .logo svg{width:44px;height:38px}
+ :root{--rail-w:34px}
+ header .rail-leaf{padding:.15rem 0}
+ header .rail-label{font-size:clamp(.54rem,1.05dvh,.68rem)}
  .contact,.reel{min-height:38px;font-size:.9rem}
  .reel svg{width:27px;height:27px;padding:7px 6px 7px 7px}
- nav{bottom:2px;width:90%;justify-content:space-between;gap:0}
- nav a{font-size:.9rem}
  footer{padding:0 5vw;height:70px;font-size:.82rem}
  footer button{font-size:.86rem}
  .location{gap:.4rem}
@@ -52,11 +51,16 @@
  .about main{display:flex;flex-direction:column;gap:5rem}
  .aboutImage{width:84%}
  .aboutImage img{height:33svh}
+ .viewerBody{display:flex;flex-direction:column;justify-content:center;gap:1rem;min-height:0}
+ .screen{flex:1 1 auto;min-height:0;height:auto}
+ .viewerNote{flex:0 0 auto;max-height:22svh;font-size:.95rem;line-height:1.45}
+ .viewerNote:empty{display:none}
+ .viewerNote p{max-width:none}
  .details{display:block;padding-top:1.3rem}
  .pager{margin-top:.65rem;justify-content:space-between}
  dialog{padding:0 5vw 2svh}
  .film span{padding:.8rem 1rem;font-size:.9rem}
 }
-@media(max-width:370px){nav a{font-size:.8rem}.location i{display:none}#shuffle{border:0}.filters{gap:.9rem}}
-@media(max-height:600px) and (min-width:761px){.home{min-height:480px}.home header,.home footer{height:60px}.ordered .media{max-height:18svh}}
+@media(max-width:370px){.location i{display:none}#shuffle{border:0}.filters{gap:.9rem}}
+@media(max-height:600px) and (min-width:761px){.home{min-height:0}.home footer{height:60px}.ordered .media{max-height:18svh}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
