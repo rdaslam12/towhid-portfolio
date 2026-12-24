@@ -170,37 +170,406 @@ function safeArray(value) {
     `;
   }
   
-  function renderHome() {
+  function getHomeProject(projectId) {
+    return projectId ? getProjectById(projectId) : null;
+  }
+
+  function resolveHeroSlide(slide) {
+    if (slide.type !== "project") {
+      return {
+        ...slide,
+        meta: safeText(slide.meta, "Showreel"),
+        href: safeText(slide.href, "work.html"),
+        cta: safeText(slide.cta, "View work ↗")
+      };
+    }
+
+    const project = getHomeProject(slide.projectId);
+    if (!project) return null;
+
+    return {
+      ...slide,
+      title: safeText(project.title, "Project"),
+      meta: formatProjectMeta(project),
+      href: `project.html?id=${project.id}`,
+      cta: "View project ↗"
+    };
+  }
+
+  function renderHeroSlide(slide, index) {
+    const theme = slide.textTheme === "dark" ? "dark" : "light";
+    const overlayStrength = Number.isFinite(slide.overlayStrength) ? slide.overlayStrength : 0.12;
+
+    return `
+      <article
+        class="home-carousel-slide theme-${theme} ${index === 0 ? "active" : ""}"
+        data-slide-index="${index}"
+        data-text-theme="${theme}"
+        style="--hero-overlay-strength:${overlayStrength}"
+        aria-hidden="${index === 0 ? "false" : "true"}">
+        <div class="home-carousel-media">
+          ${slide.previewVideo ? `
+            <video
+              class="home-carousel-video"
+              data-src="${slide.previewVideo}"
+              poster="${safeText(slide.poster, "")}"
+              muted autoplay loop playsinline preload="none"
+              tabindex="-1" aria-hidden="true"></video>
+          ` : `
+            <img src="${safeText(slide.poster, "")}" alt="" fetchpriority="${index === 0 ? "high" : "auto"}">
+          `}
+        </div>
+        <div class="home-carousel-overlay" aria-hidden="true"></div>
+        <div class="home-carousel-copy">
+          <h1>${safeText(slide.title, "Featured work")}</h1>
+          <p>${safeText(slide.meta, "")}</p>
+          <a href="${slide.href}" draggable="false">${slide.cta}</a>
+        </div>
+      </article>
+    `;
+  }
+
+  function setupHeroCarousel(slidesData) {
+    const root = byId("home-carousel");
+    const track = byId("home-carousel-track");
+    const slides = [...track.querySelectorAll(".home-carousel-slide")];
+    const counter = byId("home-carousel-counter");
+    const previous = byId("hero-prev");
+    const next = byId("hero-next");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let current = 0;
+    let pointerStart = null;
+    let suppressClick = false;
+    let carouselInView = true;
+
+    function prepareVideo(video) {
+      if (!video || video.src || !video.dataset.src) return;
+      video.src = video.dataset.src;
+      video.removeAttribute("data-src");
+      video.load();
+    }
+
+    function playActiveVideo(slide) {
+      const video = slide.querySelector("video");
+      if (!video || reduceMotion.matches || !carouselInView) return;
+      prepareVideo(video);
+      const playAttempt = video.play();
+      if (playAttempt) playAttempt.catch(() => {});
+    }
+
+    function activateSlide(nextIndex) {
+      if (!slides.length) return;
+      const normalized = (nextIndex + slides.length) % slides.length;
+
+      slides.forEach((slide, index) => {
+        const active = index === normalized;
+        slide.classList.toggle("active", active);
+        slide.setAttribute("aria-hidden", String(!active));
+        slide.querySelectorAll("a, button").forEach(control => {
+          control.tabIndex = active ? 0 : -1;
+        });
+
+        const video = slide.querySelector("video");
+        if (video && !active) video.pause();
+      });
+
+      current = normalized;
+      track.style.transform = `translate3d(-${current * 100}%, 0, 0)`;
+      counter.textContent = `${String(current + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
+
+      const theme = slidesData[current].textTheme === "dark" ? "dark" : "light";
+      root.dataset.navTheme = theme;
+      playActiveVideo(slides[current]);
+    }
+
+    previous.addEventListener("click", () => activateSlide(current - 1));
+    next.addEventListener("click", () => activateSlide(current + 1));
+
+    document.addEventListener("keydown", event => {
+      const target = event.target;
+      const isTyping = target instanceof Element && (
+        target.matches("input, textarea, select") || target.isContentEditable
+      );
+      const bounds = root.getBoundingClientRect();
+      const carouselVisible = bounds.bottom > 0 && bounds.top < window.innerHeight;
+      if (isTyping || !carouselVisible) return;
+
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        activateSlide(current - 1);
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        activateSlide(current + 1);
+      }
+    });
+
+    root.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      pointerStart = { x: event.clientX, y: event.clientY, id: event.pointerId };
+      suppressClick = false;
+    });
+
+    root.addEventListener("pointermove", event => {
+      if (!pointerStart || event.pointerId !== pointerStart.id) return;
+      const horizontalDistance = event.clientX - pointerStart.x;
+      const verticalDistance = event.clientY - pointerStart.y;
+      if (Math.abs(horizontalDistance) > 10 && Math.abs(horizontalDistance) > Math.abs(verticalDistance)) {
+        suppressClick = true;
+      }
+    });
+
+    root.addEventListener("pointerup", event => {
+      if (!pointerStart || event.pointerId !== pointerStart.id) return;
+      const distance = event.clientX - pointerStart.x;
+      if (Math.abs(distance) >= 52) activateSlide(current + (distance < 0 ? 1 : -1));
+      pointerStart = null;
+      window.setTimeout(() => { suppressClick = false; }, 0);
+    });
+
+    root.addEventListener("pointercancel", () => {
+      pointerStart = null;
+      suppressClick = false;
+    });
+
+    root.addEventListener("click", event => {
+      if (suppressClick && event.target.closest("a")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+
+    document.addEventListener("visibilitychange", () => {
+      const video = slides[current] && slides[current].querySelector("video");
+      if (!video) return;
+      if (document.hidden) video.pause();
+      else playActiveVideo(slides[current]);
+    });
+
+    reduceMotion.addEventListener("change", () => {
+      slides.forEach(slide => slide.querySelector("video")?.pause());
+      if (!reduceMotion.matches) playActiveVideo(slides[current]);
+    });
+
+    if ("IntersectionObserver" in window) {
+      const visibilityObserver = new IntersectionObserver(entries => {
+        carouselInView = entries[0].isIntersecting;
+        const activeVideo = slides[current] && slides[current].querySelector("video");
+        if (!activeVideo) return;
+        if (carouselInView) playActiveVideo(slides[current]);
+        else activeVideo.pause();
+      }, { threshold: 0.05 });
+      visibilityObserver.observe(root);
+    }
+
+    activateSlide(0);
+  }
+
+  function renderHomeAbout(home) {
+    const about = home.about || {};
+    const container = byId("home-about");
+    container.innerHTML = `
+      <div class="home-about-statement reveal">
+        <div class="home-section-kicker">${safeText(about.eyebrow, "Introduction")}</div>
+        <h2>${safeText(about.statement, "[PLACEHOLDER] Add your opening statement.")}</h2>
+      </div>
+      <div class="home-about-support reveal">
+        <p>${safeText(about.copy, "[PLACEHOLDER] Add a short introduction.")}</p>
+        <a href="${safeText(about.href, "about.html")}">${safeText(about.linkLabel, "About ↗")}</a>
+      </div>
+    `;
+  }
+
+  function setupFragmentPlayback(container) {
+    const videos = [...container.querySelectorAll(".fragment-video")];
+    if (!videos.length || !("IntersectionObserver" in window)) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        const video = entry.target;
+        if (entry.isIntersecting && !reduceMotion.matches) {
+          if (!video.src && video.dataset.src) {
+            video.src = video.dataset.src;
+            video.removeAttribute("data-src");
+            video.load();
+          }
+          const playAttempt = video.play();
+          if (playAttempt) playAttempt.catch(() => {});
+        } else {
+          video.pause();
+        }
+      });
+    }, { rootMargin: "180px 0px", threshold: 0.05 });
+
+    videos.forEach(video => observer.observe(video));
+  }
+
+  function renderFragments(home) {
+    const fragments = safeArray(home.fragments);
+    const grid = byId("fragments-grid");
+    grid.innerHTML = fragments.map((fragment, index) => `
+      <div class="fragment-tile ${safeText(fragment.gridClass, "")}">
+        <video
+          class="fragment-video"
+          data-src="${safeText(fragment.src, "")}"
+          poster="${safeText(fragment.poster, "")}"
+          muted loop playsinline preload="none"
+          tabindex="-1" aria-hidden="true"></video>
+        <span class="sr-only">Decorative fragment ${index + 1}</span>
+      </div>
+    `).join("");
+    setupFragmentPlayback(grid);
+  }
+
+  function resolveShortFormItem(item) {
+    const project = getHomeProject(item.projectId);
+    if (!project) return { ...item };
+    return {
+      ...item,
+      title: safeText(item.title || project.title, "Short form"),
+      year: safeText(item.year || project.year, ""),
+      type: safeText(item.type, "Short Form"),
+      href: safeText(item.href, `project.html?id=${project.id}`)
+    };
+  }
+
+  function setupShortFormPreviews(container) {
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+
+    container.querySelectorAll(".short-form-card").forEach(card => {
+      const video = card.querySelector("video");
+      if (!video) return;
+
+      card.addEventListener("mouseenter", () => {
+        if (!video.src && video.dataset.src) {
+          video.src = video.dataset.src;
+          video.removeAttribute("data-src");
+          video.load();
+        }
+        const playAttempt = video.play();
+        if (playAttempt) playAttempt.catch(() => {});
+      });
+      card.addEventListener("mouseleave", () => video.pause());
+      card.addEventListener("focusin", () => {
+        if (video.src) video.play().catch(() => {});
+      });
+      card.addEventListener("focusout", () => video.pause());
+    });
+  }
+
+  function renderShortForm(home) {
+    const rail = byId("short-form-rail");
+    const items = safeArray(home.shortForm).map(resolveShortFormItem);
+    rail.innerHTML = items.map(item => `
+      <a class="short-form-card" href="${safeText(item.href, "work.html")}">
+        <div class="short-form-media">
+          <img src="${safeText(item.poster, "")}" alt="" loading="lazy">
+          ${item.previewVideo ? `
+            <video data-src="${item.previewVideo}" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>
+          ` : ""}
+        </div>
+        <div class="short-form-title">${safeText(item.title, "[PLACEHOLDER] Video name")}</div>
+        <div class="short-form-meta">${[item.year, item.type].filter(Boolean).join(" · ")}</div>
+      </a>
+    `).join("");
+    setupShortFormPreviews(rail);
+  }
+
+  function resolveFeaturedPhoto(item) {
+    if (!item.photoId) return item;
+    const photo = safeArray(window.PHOTOS).find(candidate => String(candidate.id) === String(item.photoId));
+    return photo ? { ...photo, ...item } : item;
+  }
+
+  function renderHomePhotography(home) {
+    const grid = byId("home-photo-grid");
+    const photos = safeArray(home.featuredPhotos).map(resolveFeaturedPhoto);
+    grid.innerHTML = photos.map(photo => `
+      <figure class="home-photo-item ${safeText(photo.gridClass, "")} reveal">
+        <img src="${safeText(photo.image, "")}" alt="${safeText(photo.alt || photo.title, "Selected photograph")}" loading="lazy">
+      </figure>
+    `).join("");
+  }
+
+  function renderHomeContact(home) {
     const profile = window.PROFILE || {};
-    const projects = safeArray(window.PROJECTS);
-    const featured = projects.filter(p => p.featured).slice(0, 3);
-    const fallbackFeatured = featured.length ? featured : projects.slice(0, 3);
-  
-    byId("hero-kicker").textContent = safeText(profile.title, "Filmmaker");
-    byId("hero-title").innerHTML = splitNameLines(safeText(profile.name, "Your Name"))
-      .map(line => `<span>${line}</span>`)
-      .join("<br>");
-    byId("hero-subtitle").textContent = safeText(profile.subtitle, "");
-    byId("hero-intro").textContent = safeText(profile.intro, "");
-    const heroImageEl = byId("home-hero-image");
-    if (heroImageEl) {
-    heroImageEl.src = safeText(profile.heroImage || profile.profileImage, "");
-    heroImageEl.alt = safeText(profile.name, "Profile image");
+    const contact = home.contact || {};
+    const container = byId("home-contact");
+    if (contact.backgroundImage) {
+      container.style.backgroundImage = `url('${contact.backgroundImage}')`;
+      container.classList.add("has-background");
     }
-  
-    const featuredGrid = byId("featured-grid");
-  
-    if (!fallbackFeatured.length) {
-      featuredGrid.innerHTML = `<div class="empty-state">Add some projects in <strong>projects.js</strong> and they will appear here.</div>`;
-      return;
+
+    const socialItems = [
+      ["Instagram", profile.instagram],
+      ["YouTube", contact.youtube],
+      ["Vimeo", contact.vimeo]
+    ];
+
+    container.innerHTML = `
+      <div class="home-contact-inner">
+        <div class="home-contact-copy reveal">
+          <div class="home-section-kicker">${safeText(contact.eyebrow, "Contact")}</div>
+          <h2>${safeText(contact.statement, "[PLACEHOLDER] Add a closing statement.")}</h2>
+        </div>
+        <div class="home-contact-details reveal">
+          ${profile.email ? `<a class="home-contact-email" href="mailto:${profile.email}">${profile.email}</a>` : ""}
+          <div class="home-contact-socials">
+            ${socialItems.map(([label, href]) => href
+              ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`
+              : `<span>${label} <small>[add URL]</small></span>`
+            ).join("")}
+          </div>
+        </div>
+        <div class="home-contact-footer">
+          <span>© ${new Date().getFullYear()} ${safeText(profile.name, "Portfolio")}</span>
+          <a href="#home-carousel">Back to top ↑</a>
+        </div>
+      </div>
+    `;
+  }
+
+  function setupHomeNavTheme() {
+    const themedSections = [...document.querySelectorAll(".home-v1 > [data-nav-theme]")];
+    let ticking = false;
+
+    function updateTheme() {
+      const sampleY = Math.min(48, window.innerHeight / 2);
+      const activeSection = themedSections.find(section => {
+        const bounds = section.getBoundingClientRect();
+        return bounds.top <= sampleY && bounds.bottom > sampleY;
+      });
+      if (activeSection) document.body.dataset.navTheme = activeSection.dataset.navTheme;
+      ticking = false;
     }
-  
-    featuredGrid.innerHTML = fallbackFeatured
-      .map((project, index) => renderProjectCard(project, index, true))
-      .join("");
-  
-    attachPreviewHover(featuredGrid);
-    setupReveal();
+
+    window.addEventListener("scroll", () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(updateTheme);
+    }, { passive: true });
+    updateTheme();
+  }
+
+  function renderHome() {
+    const home = window.HOME || {};
+    const slides = safeArray(home.heroSlides).map(resolveHeroSlide).filter(Boolean);
+    const track = byId("home-carousel-track");
+
+    if (slides.length) {
+      track.innerHTML = slides.map(renderHeroSlide).join("");
+      setupHeroCarousel(slides);
+    } else {
+      track.innerHTML = `<div class="empty-state">Add homepage hero slides in <strong>home.js</strong>.</div>`;
+    }
+
+    renderHomeAbout(home);
+    renderFragments(home);
+    renderShortForm(home);
+    renderHomePhotography(home);
+    renderHomeContact(home);
+    setupHomeNavTheme();
   }
   
   function getUniqueCategories() {

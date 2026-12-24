@@ -1,44 +1,27 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portfolio</title>
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Montserrat:wght@200;300;400&display=swap" rel="stylesheet">
-
-  <link rel="stylesheet" href="css/style.css" />
-</head>
-<body data-page="home">
-  <div class="wrap">
-    <main class="container">
-      <section class="home-hero hero-video-section">
-        <video class="hero-bg-video" autoplay muted loop playsinline>
-          <source src="assets/videos/hero.mp4" type="video/mp4">
-        </video>
-      
-        <div class="hero-overlay"></div>
-      
-        <div class="hero-content reveal">
-          <div class="hero-copy">
-            <div class="hero-kicker" id="hero-kicker">Filmmaker</div>
-            <h1 class="hero-title" id="hero-title">Towhid Aslam</h1>
-            <div class="hero-subtitle" id="hero-subtitle"></div>
-            <p class="hero-intro" id="hero-intro"></p>
-          </div>
-        </div>
-      </section>
-
-      <section class="home-featured">
-        <div class="featured-grid" id="featured-grid"></div>
-      </section>
-    </main>
-  </div>
-
-  <script src="js/data/profile.js"></script>
-  <script src="js/data/projects.js"></script>
-  <script src="js/data/photos.js"></script>
-  <script src="js/site.js"></script>
-</body>
-</html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Towhid Aslam · Film &amp; Photography</title>
+<meta name="description" content="Explore Towhid Aslam’s filmmaking and photography portfolio, watch selected films and reels, and get in touch.">
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#6d553b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Nunito:wght@400;500;600;700&family=Varela+Round&display=swap">
+<link rel="preload" as="image" href="assets/workspace/workspace.webp" type="image/webp">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="responsive.css">
+<link rel="stylesheet" href="workspace.css">
+<script defer src="workspace.config.js"></script>
+<script defer src="workspace.js"></script>
+<script defer src="data/media.js"></script>
+<script defer src="portfolio.js"></script>
+</head><body class="portfolio">
+<header></header><main tabindex="-1">
+  <section id="panel-home" class="home" aria-label="Home" tabindex="-1"></section>
+  <section id="panel-films" class="projects" aria-label="Films" tabindex="-1"></section>
+  <section id="panel-about" class="about" aria-label="About" tabindex="-1"></section>
+  <section id="panel-connect" class="connect" aria-label="Connect" tabindex="-1"></section>
+</main>
+<dialog aria-label="Media viewer"></dialog>
+</body></html>
