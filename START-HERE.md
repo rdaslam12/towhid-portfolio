@@ -2,7 +2,9 @@
 
 ## Production release
 
-Production URL is https://towhidaslam.onrender.com/. The redesign is prepared for release from `main`. The previous production commit is tagged `rollback/pre-redesign-f72d23f`. Preserve that tag. To roll back the release, revert its merge on updated main with `git revert -m 1 MERGE_SHA`, test, then push main normally and verify the live site. Never reset shared history.
+Released on 25 December 2026 at https://towhidaslam.onrender.com/. Render served the new site after `main` received merge `7b0b72f` from `redesign/portfolio` at `b06c50f`. The URL and hosting configuration were unchanged. Verified all four sections, horizontal browsing, lazy loading, playback isolation and seeking at 1440 and 390 CSS pixels. All 83 catalog and workspace media paths responded. The showreel is silent and some YouTube projects require external playback or access.
+
+The previous production tree is tagged `rollback/pre-redesign-f72d23f`. To roll back immediately from the release notes commit, use a clean branch from updated main. Revert this documentation commit with `git revert --no-commit HEAD`, then run `git revert --no-commit -m 1 7b0b72f`. Verify `git diff --cached --exit-code rollback/pre-redesign-f72d23f`, test the restored site, commit the rollback and merge into main normally. If main has advanced, identify the release notes commit explicitly and review later changes before reverting. Never reset shared history.
 
 For content changes, branch from current main, edit the catalog and web assets below, preview all four sections, and review the staged files. Keep raw footage, local notes and credentials out of the release. Merge tested changes into main and confirm the live catalog and playback after deployment.
 
