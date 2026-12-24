@@ -1,13 +1,37 @@
-# Towhid Aslam • Local portfolio starter
+# Towhid Aslam • Portfolio
 
-Open this entire folder in the Antigravity desktop app or VS Code. Use the same folder in both apps, with one agent writing at a time. Keep this folder separate from your current GitHub checkout until the design is ready.
+## Production release
+
+Production URL is https://towhidaslam.onrender.com/. The redesign is prepared for release from `main`. The previous production commit is tagged `rollback/pre-redesign-f72d23f`. Preserve that tag. To roll back the release, revert its merge on updated main with `git revert -m 1 MERGE_SHA`, test, then push main normally and verify the live site. Never reset shared history.
+
+For content changes, branch from current main, edit the catalog and web assets below, preview all four sections, and review the staged files. Keep raw footage, local notes and credentials out of the release. Merge tested changes into main and confirm the live catalog and playback after deployment.
+
+## Edit Films and homepage media
+
+The live files sit beside this guide. Edit `data/media.js` in a text editor. It contains a list of records assigned to `window.MEDIA`. Save and reload the page. No build is needed.
+
+- **Add** by duplicating a record inside the brackets, separating records with commas. Give it a unique `id`, a public `title`, an optional `description`, and a `type` of Film, Reel, Shot, Framegrab or Photography. Set `published` to true. Leave out `gallery` for automatic inclusion in Films.
+- **Choose a source** with `sourceType` set to `local`, `YouTube` or `external`. Use a relative path, a https://youtu.be/VIDEO_ID link or a public URL in `url`. External entries open directly unless you supply an `embedUrl`. An optional `externalUrl` adds a link beside the close button for hosted alternatives.
+- **Prepare media** in `media/catalog/`. Keep masters outside the project. Use web-ready H.264 MP4 files with fast start, each below 100 MiB. Set `thumbnail` to a small JPEG path and `ratio` to width divided by height, such as 0.5625 for portrait 9 by 16. If omitted, the thumbnail determines the ratio. For example, run `ffmpeg -ss 2 -i media/catalog/example.mp4 -frames:v 1 -vf "scale=640:640:force_original_aspect_ratio=decrease" -q:v 4 media/catalog/example.jpg`.
+- **Edit or reorder** by changing titles, descriptions or file paths and adjusting numeric `order` values. Lower values enter the masonry first. Review titles marked `provisional` and remove that flag when approved.
+- **Hide or remove** by setting `published` to false or deleting the record and its separating comma. Remove unused files separately after checking references. Hiding a record does not restrict file access.
+- **Homepage** uses the IDs rafsan, skip and journey in left-to-right order in `workspace.config.js`. Keep those records published with `gallery` set to false. Replace their references before removing them. The monitor plays only `assets/videos/hero.mp4`. That single video is tracked and has no audio stream. Other files in its directory are ignored.
+- **Playback** uses compressed Sapphire with a Facebook link. The center frame plays `media/catalog/skip.mp4` locally and keeps YouTube as its external link. The local export matches the published runtime of 11m 53s. RSXR and NPS require YouTube access while private. Private entries use title cards. For the Memories and The Reception open on YouTube because inline playback was unavailable. To retry embedding, change their `sourceType` to `YouTube` and test signed out. Public YouTube covers are saved locally to avoid contacting YouTube until selection.
+
+## Section scroll gestures
+
+- Vertical wheel and touch gestures request one adjacent section using `navigate()`. Wheel streams stay consumed until 240ms of inactivity, including momentum after a transition. Touch swipes stay consumed until release. The camera and hinge must also finish before another section gesture can start.
+- Horizontal trackpad gestures, Shift-wheel and horizontal touch panning remain available in Films. Scroll gestures replace the current hash, while rail clicks still push history entries.
 
 ## About and Connect publication
+
+- About uses notebook() in portfolio.js, the local Book and DM fonts, and assets/about/ for the portrait, wire and grain. Connect uses a warm editorial spread with a framed camera lens photograph (assets/about/connect-lenses.webp, optimized from assets/images/profile/profile.jpg), a prominent email link and three social rows. Desktop keeps each panel at one viewport. On smaller screens, scroll inside a long page and start a new gesture at the edge to change sections.
+- Each animated navigation stop starts the portrait, page, photograph and text entrances via .entering. The existing laptop, vertical reveal and Connect slide still set the sequence.
 
 - In `portfolio.js`, `navigate()` routes through the closed workspace, About and Connect in physical order. It waits for the existing Films camera and lid transitions before raising About. New destinations take over from the current position. Only the requested destination changes history.
 - About rises from below. `positionConnect()` translates the final scroll interval into a horizontal slide above About. Paper edges live in `style.css`. Direct loads and reduced motion go straight to the requested panel.
 
-## Experimental laptop view for Films
+## Laptop view for Films
 
 - The desk laptop and Films tab both open `#films`. Home and Films share a sticky workspace with two scroll positions. Home or Escape reverses the camera. When media is expanded, the first Escape closes the media.
 - `portfolio.js` mounts the original Films panel once in the lid. The gallery keeps its horizontal position and uses its two-row layout on very wide displays. About and Connect retain their own panels.
@@ -16,7 +40,7 @@ Open this entire folder in the Antigravity desktop app or VS Code. Use the same 
 ## Stage 4 single-viewport sections and Films gallery
 
 - Films, About and Connect fit one viewport each. Stage 3 still handles navigation between panels.
-- `gallery()` in `portfolio.js` combines existing projects, fragments and photographs. It skips repeated stills and uses the local hero video for the reel shot. Local videos and images supply their own dimensions. YouTube embeds default to 16:9 unless the item sets `videoRatio`.
+- `gallery()` reads published entries from `data/media.js`. Only the selected tile creates a player.
 - Wheel, trackpad and touch browse Films horizontally. A tile opens in place. Escape or the close button restores the strip. Leaving Films stops playback.
 
 ## Stage 3 layered scrolling and navigation
@@ -36,64 +60,4 @@ For a quick look, open index.html in your browser. To check videos and page navi
 
     python3 -m http.server 8000 --bind 127.0.0.1
 
-Visit http://127.0.0.1:8000/ and refresh after changes. Stop the server with Control+C. Internet access is needed for YouTube and the original Render reel. The local stills, fonts and example montages are included.
-
-## Save the starting point
-
-The original ZIP is a backup. For local Git history, run these commands once inside the extracted folder if you have Git configured.
-
-    git init
-    git add site AGENTS.md START-HERE.md .gitignore
-    git commit -m "Keep original portfolio demo"
-
-This creates local history without a remote. After each approved visual pass, review git diff, then commit the intended edits. Keep private footage outside this folder. The media worksheet is ignored by Git.
-
-## First prompt for Antigravity
-
-Replace the bracketed lines with your own changes. Attach one screenshot of the area only if it helps.
-
-> Read AGENTS.md. Edit the existing homepage in site/ only. Keep the exact design everywhere else. Work on these changes together.
->
-> 1. [What should move, disappear or change?]
-> 2. [What interaction should feel different?]
-> 3. [What should be different on mobile?]
->
-> Keep the current sample assets and data structure. Check 1440 × 900 and 390 × 844, including shuffle, grid, dragging on desktop and tapping on phones. Apply the edits locally. Give me a short summary and flag anything you couldn't test.
-
-## Two-day sequence
-
-1. Day one morning — settle the homepage and navigation. Pick a real wide shot, vertical clip and still now so you can test crops early.
-2. Day one afternoon — style the Projects gallery, one film detail page, Photography and About. Try the real examples in a local copy. Fill media-plan.csv while the agent works. Reserve a first pass on Fragments for layout only.
-3. Day two morning — use Codex for data, links and playback. Wire one film, one clip and one photo end to end before filling the collection.
-4. Day two afternoon — finish Fragments with the actual clips, add selected notes and test mobile. Verify the old project links and the reel before a separate release.
-
-## Integration prompt for Codex
-
-> Read AGENTS.md and preserve the approved UI. Move the catalog values into one plain site/content.js loaded before portfolio.js on every page. Keep the site buildless. Give each item a stable slug separate from its cover filename, with optional poster, preview, full video or external link, note and parent project. Preserve the current numeric project links. Read the legacy IDs in media-plan.csv and support those links too. Update the homepage selections, shuffle, collections and viewer to use that catalog. Keep previews muted and load full media only on demand. Hide missing optional fields and provide an external link if embedding fails. Test with one approved film, one fragment and one photo. No visual redesign, deployment or GitHub push.
-
-## Media and release
-
-Keep original footage and client masters on your drives. Keep web-sized stills and posters in site/media. For the first pass, use a few small muted MP4 previews locally. Full films can use approved YouTube links. For social-only work, use your own approved cover and link to the original post when an embed is unreliable. Only move clips to a separate media host when you have a reason, such as frequent changes or large transfers.
-
-The worksheet is a planning file. Editing it does not change the website yet. The five YouTube IDs and legacy IDs come from the original portfolio. Verify titles, credits, availability and permission before launch. The original site uses unusual IDs for two titles, so match by video ID before changing links.
-
-In this checkout the frontend sits beside this file. Keep project notes and private files out of any deployment. The demo includes generated artwork, sample notes, sample montages and draft bio copy. Remove or replace them before public use. Replace the old Render reel URL with a durable source before switching the old site over. Check direct links, navigation, keyboard controls, playback while signed out, and whether to keep the noindex tag. Integrate through a branch of the existing repository once ready. Keep this starter's local Git history separate.
-
-## Recent changes
-
-- **Cinematic homepage introductory cover** — Added a session-scoped (`sessionStorage` `ws_intro_seen`) transparent overlay directly above the live stationary workspace using a vertical-gradient-masked `backdrop-filter` blur + subtle SVG film grain layer (`.ws-intro-veil`) and a separate sharp text layer (`.ws-intro-content`: `Portfolio` in `Note`, `TOWHID ASLAM` wired to local `@font-face` `Trobosh`, and `Scroll up, Naile kichu dekha jayna lol`). Dismisses via click, deliberate wheel scroll, upward touch swipe, or focused `Enter`/`Space` with a `1080ms` upward lift of only the intro layers (skipped under reduced motion), keeping `.ws-overlay` `inert` and `.ws-brand` hidden until reveal. Also self-hosted `Allison_400Regular.ttf` in `fonts/` for the wall welcome heading.
-  - Files: `index.html`, `workspace.css`, `workspace.js`, `workspace.config.js`, `fonts/Allison_400Regular.ttf`.
-- **Final homepage & navigation refinements** — Centered non-clickable `Checkout my films` closer above the center project frame, shifted `Welcome to my workspace` (configured with local `@font-face` for `Moontime`) and right-aligned `This is literally where I work lol` closer to the monitor with tighter spacing. Enabled single-click zoom-to-playback on all three featured project frames (auto-opening the lightbox viewer after zoom while pausing monitor playback and preserving `Escape`/`Back`). Simplified vertical navigation across all pages to `Home`, `Films` (`projects.html`), `About`, and `Connect` (`connect.html`, final white tab with verified links), and removed obsolete `fragments.html` and `photography.html`.
-  - Files: `index.html`, `connect.html`, `portfolio.js`, `style.css`, `workspace.config.js`, `workspace.js`, `workspace.css`.
-- **Homepage retro-digital focus panels, interaction groups, hover-only objects, wall texts & copy polish** — Upgraded `.ws-focus-hud` to warm off-white retro-digital dialog panels with a muted blue-grey top strip, a single circular hide/restore toggle (without exiting focus), bold condensed Gothic headings (`Anton`), rounded sans-serif body text (`Nunito` / `Varela Round`), subtle scanlines, links, and viewport-safe per-object positioning. Grouped shelf camera/lens/lens cap (`Gear`), both book stacks (`Books` + Letterboxd), and vinyl figure/Pikachu (`Teams`) into single focus targets; added exact authored copy for `Sony FX3 Cinema Line`, `One MacBook`, `Behind the Frame` (GitHub), and `Beyond the Frame` (Instagram). Converted Apple sticker, Prime bottle, and live digital clock to hover-only captions; removed interactivity from the 10 specified decorative objects and added subtle reduced-motion-safe rising steam above the coffee glass. Added `Based in Dhaka` beneath `Towhid Aslam`, image-relative wall texts (`Checkout my films` linking to `projects.html`, `Welcome to my workspace`, `This is literally where I work lol`), and removed em dashes from authored site copy.
-  - Files: `index.html`, `about.html`, `fragments.html`, `photography.html`, `project.html`, `projects.html`, `portfolio.js`, `workspace.config.js`, `workspace.js`, `workspace.css`.
-- **Reusable cinematic workspace focus system (monitor, project frames & all objects)** — Extended centralized `window.createWorkspaceFocusController` in `workspace.js` across the desk monitor, all 3 featured project frames, and all 28 registered object hotspots, with individually configured `bounds`, `target`, `zoom`, `maxImageScale` (anti-pixelation cap), `offset`, `duration` (`900ms`), `easing`, and `captionPlacement` in `workspace.config.js`. Added a screen-relative post-zoom text HUD (`.ws-focus-hud`, mounted outside `.ws-scene` so typography never scales with the photograph) that fades in after zoom completes with each object's title and optional existing description, and hides before zooming back out via `← Back` or `Escape`. Clicking a project frame now zooms smoothly toward it first and reveals a `View project` action (or clicking the focused frame) to open its existing media viewer; monitor push-in keeps uninterrupted playback and in-bezel controls with `showCaption: false`.
-  - Files: `workspace.config.js`, `workspace.js`, `workspace.css`.
-- **Workspace edge extensions, unified vertical navigation, organic object glows, and translucent viewer** — Refined the `assets/workspace/workspace.webp` (`1920 × 1080`) stage and site-wide UI:
-  - **Seamless edge extensions**: Added a 9-slice image-derived `<canvas>` backdrop (`.ws-edge-canvas`) behind `.ws-stage` that eliminates black side/top/bottom margins across wide (`1920×920`), standard (`1920×1080`, `1280×720`), tall (`1440×900`), and mobile (`390×844`) viewports while keeping the central `16:9` photograph and all `[0..1]` overlays unstretched and locked in alignment.
-  - **Site-wide vertical navigation & magazine-fold tab**: Applied the shared left-sided vertical navigation strip across all pages (`Home`, `Projects`, `Project`, `Fragments`, `Photography`, `About`, `Contact`), replacing the old horizontal header, and added a restrained left-spine magazine-page-fold animation (`railPageFold`) confined strictly to the active tab strip.
-  - **Configurable shape-following glows & project-ID frames**: Removed all rectangular hover/active hotspot borders and added individually configurable blurred silhouette glows (`glow: false | { polygon, radius, inset, blur, opacity, color }`) while preserving `:focus-visible` keyboard focus. Linked the three wall frames to actual project IDs (`our-little-forever`, `bibhishika`, `little-bangla`) with project-derived replaceable thumbnails so clicking a frame selects its project and immediately opens its media overview in the lightbox.
-  - **Translucent blurred media viewer**: Updated `<dialog>` to a `78%` translucent dark overlay with `10px` backdrop blur so the workspace remains faintly visible underneath sharp foreground media, while pausing/muting the desk monitor during lightbox playback and restoring workspace state on close.
-  - Files: `workspace.config.js`, `workspace.js`, `workspace.css`, `portfolio.js`, `style.css`, `responsive.css`, `index.html`.
-- **Homepage media viewer (lightbox)** — Reuses the dark fullscreen `<dialog>` viewer for homepage photos, local MP4 clips, direct video sources, and embeddable YouTube items instead of navigating away. Supports an optional `description` field (falling back to existing `note` values), shown on the right on desktop and below media on mobile (left blank when absent, with no placeholder text/heading). Preserves original aspect ratios without cropping, stops `<video>`/`<iframe>` playback on close or item switch, and preserves homepage state on close.
-  - Files: `portfolio.js` (`stopPlayback()`, `show()`, `canvas()`), `style.css` (`.viewerBody`, `.screen`, `.viewerNote`), `responsive.css` (mobile `.viewerBody`/`.viewerNote` overrides).
+Visit http://127.0.0.1:8000/ and refresh after changes. Stop the server with Control+C. Internet access is needed for YouTube and Facebook playback.

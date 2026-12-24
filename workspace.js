@@ -976,7 +976,7 @@
   function buildProjectMediaOverview(projectRecord, frameConfig, helpers) {
     if (!projectRecord) return []
     const coverSrc =
-      frameConfig?.thumbnail?.src ||
+      projectRecord.thumbnail || frameConfig?.thumbnail?.src ||
       (helpers.img && projectRecord.id !== undefined ? helpers.img(projectRecord.id) : '')
     const primary = {
       ...projectRecord,
@@ -1455,13 +1455,16 @@
       }
     })
 
-    function updateMonitorSelection(nextKey, options) {
+    function highlightFrame(nextKey) {
       frameButtons.forEach((fBtn, key) => {
         const isSelected = key === nextKey
         fBtn.classList.toggle('is-selected', isSelected)
         fBtn.setAttribute('aria-pressed', isSelected ? 'true' : 'false')
       })
+    }
 
+    function updateMonitorSelection(nextKey, options) {
+      highlightFrame(nextKey)
       const title = options.projectRecord?.title || options.title || 'Showreel'
       statusBadge.innerHTML = (helpers.play || '') + '<span>' + title + '</span>'
       monitorTrigger.setAttribute('aria-label', `Focus monitor: ${title}`)
@@ -1476,8 +1479,8 @@
       updateMonitorSelection('reel', {
         projectRecord: reelRecord,
         title: def.title || 'Showreel',
-        videoSources: def.videoSources || ['assets/videos/hero.mp4', 'media/reel.mp4'],
-        poster: def.poster || 'media/1.jpg',
+        videoSources: def.videoSources || ['assets/videos/hero.mp4'],
+        poster: def.poster || 'media/hero-poster.jpg',
         deferPlayback: false
       })
     }
@@ -1506,7 +1509,7 @@
       const projectRecord = resolveProjectById(frame.projectId, helpers)
       const projectTitle = projectRecord?.title || frame.label
       const resolvedThumbSrc =
-        frame.thumbnail?.src ||
+        projectRecord?.thumbnail || frame.thumbnail?.src ||
         (projectRecord && helpers.img ? helpers.img(projectRecord.id) : '')
 
       const btn = document.createElement('button')
@@ -1560,12 +1563,14 @@
           frame.focus,
           {
             onEnter() {
+              highlightFrame(frame.id)
               btn.setAttribute('aria-label', `View ${projectTitle} media`)
             },
             onAfterFocus() {
               openProjectViewer()
             },
             onExit() {
+              highlightFrame(null)
               btn.setAttribute('aria-label', `Focus ${projectTitle}`)
             }
           },
@@ -1588,39 +1593,9 @@
             openProjectViewer()
             return
           }
-          if (projectRecord) {
-            const sources = frame.previewVideo
-              ? [frame.previewVideo]
-              : projectRecord.source
-                ? [projectRecord.source]
-                : []
-            updateMonitorSelection(frame.id, {
-              projectRecord,
-              title: projectTitle,
-              videoSources: sources,
-              poster: resolvedThumbSrc || 'media/1.jpg',
-              deferPlayback: true
-            })
-          }
           focusController.focus(frame.id, btn)
           return
         }
-        if (!projectRecord) return
-
-        const sources = frame.previewVideo
-          ? [frame.previewVideo]
-          : projectRecord.source
-            ? [projectRecord.source]
-            : []
-
-        updateMonitorSelection(frame.id, {
-          projectRecord,
-          title: projectTitle,
-          videoSources: sources,
-          poster: resolvedThumbSrc || 'media/1.jpg',
-          deferPlayback: true
-        })
-
         openProjectViewer()
       })
 

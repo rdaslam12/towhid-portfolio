@@ -1,4 +1,11 @@
 
 # Local media and macOS metadata
-/assets/videos/
+/assets/videos/*
+!/assets/videos/hero.mp4
 .DS_Store
+
+/media-plan.csv
+
+# Private source frames
+/media/catalog/nps.jpg
+/media/catalog/rsxr.jpg

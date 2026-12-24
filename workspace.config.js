@@ -6,7 +6,7 @@
  * the central photograph:
  *   - rect: { x, y, w, h } normalized top-left & dimensions
  *   - aperture: optional inner display opening { x, y, w, h, clipPolygon? }
- *   - projectId: actual project ID from portfolio.js `projects`
+ *   - projectId: actual project ID from data/media.js
  *   - title: minimal display title shown after focusing the object
  *   - description: optional description (left empty unless already provided)
  *   - glow: false (disabled) | { inset?, radius?, polygon?, blur?, opacity?, color? }
@@ -123,6 +123,13 @@
         variant: 'caption',
         pos: { x: 0.358, y: 0.594 },
         align: 'right'
+      },
+      {
+        id: 'wall-hover-hint',
+        text: 'Hover and click on any item :P',
+        variant: 'caption',
+        pos: { x: 0.358, y: 0.614 },
+        align: 'right'
       }
     ],
 
@@ -169,12 +176,8 @@
       defaultMedia: {
         projectId: 'reel',
         title: 'Showreel',
-        videoSources: [
-          'assets/videos/hero.mp4',
-          'https://towhidaslam.onrender.com/assets/videos/hero.mp4',
-          'media/reel.mp4'
-        ],
-        poster: 'media/1.jpg'
+        videoSources: ['assets/videos/hero.mp4'],
+        poster: 'media/hero-poster.jpg'
       }
     },
 
@@ -182,9 +185,7 @@
       {
         id: 'frame-left',
         label: 'Left wall frame',
-        title: 'Our Little Forever',
-        description: '',
-        projectId: 'our-little-forever',
+        projectId: 'rafsan',
         rect: normRect(425, 241, 681, 536),
         aperture: normQuad(462, 278, 643, 502, [
           [462, 279],
@@ -193,10 +194,8 @@
           [469, 502]
         ]),
         thumbnail: {
-          alt: 'Our Little Forever, framed project thumbnail',
           objectPosition: '50% 42%'
         },
-        previewVideo: 'media/warm.mp4',
         glow: {
           inset: '4% 5%',
           radius: '6%',
@@ -223,9 +222,7 @@
       {
         id: 'frame-center',
         label: 'Center wall frame',
-        title: 'Bibhishika',
-        description: '',
-        projectId: 'bibhishika',
+        projectId: 'skip',
         rect: normRect(849, 263, 1169, 491),
         aperture: normQuad(886, 302, 1131, 453, [
           [886, 302],
@@ -234,10 +231,8 @@
           [887, 453]
         ]),
         thumbnail: {
-          alt: 'Bibhishika, framed project thumbnail',
           objectPosition: '50% 46%'
         },
-        previewVideo: 'media/rain.mp4',
         glow: {
           inset: '5% 4%',
           radius: '6%',
@@ -264,9 +259,7 @@
       {
         id: 'frame-right',
         label: 'Right wall frame',
-        title: 'Little Bangla',
-        description: '',
-        projectId: 'little-bangla',
+        projectId: 'journey',
         rect: normRect(1291, 228, 1505, 512),
         aperture: normQuad(1298, 234, 1498, 504, [
           [1299, 235],
@@ -275,10 +268,8 @@
           [1298, 504]
         ]),
         thumbnail: {
-          alt: 'Little Bangla, framed project thumbnail',
           objectPosition: '50% 50%'
         },
-        previewVideo: 'media/reel.mp4',
         glow: {
           inset: '3% 4%',
           radius: '5%',

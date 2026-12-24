@@ -2,7 +2,7 @@ const $ = selector => document.querySelector(selector)
 const isProject = location.pathname.endsWith('/project.html')
 const main = $('main'), viewer = $('dialog')
 const email = 'rdaslam28@gmail.com'
-const sourceReel = 'https://towhidaslam.onrender.com/assets/videos/hero.mp4'
+const sourceReel = 'assets/videos/hero.mp4'
 const icon = (d, box='0 0 24 24') => '<svg aria-hidden="true" viewBox="'+box+'" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">'+d+'</svg>'
 const play = icon('<path fill="currentColor" stroke="none" d="M6 3.8q0-1.5 1.6-.6l13.1 7.9q1.4.9 0 1.8L7.6 20.8Q6 21.7 6 20.2Z"/>')
 const logo = icon('<path stroke-width="3.6" d="M4 13Q15 7 41 5M25 8Q11 32 8 43M17 36C26 26 36 13 45 4Q46 2 45 7L37 39M24 27L53 20"/><path stroke-width="3" d="M51 37l1-1"/>','0 0 56 47')
@@ -151,6 +151,8 @@ async function navigate(next, initial = false) {
   if (!initial && movement?.destination === next) return
   const previous = currentSection
   const trip = movement = { destination: next, stage: null }
+  aboutSection.panel.classList.remove('entering')
+  connectSection.panel.classList.remove('entering')
   changeSection(next)
   alignedToStart = true
   main.inert = true
@@ -178,6 +180,9 @@ async function navigate(next, initial = false) {
       trip.stage = stop === filmsSection ? homeSection : stop
       const from = scrollY
       if (Math.abs(stop.start - from) <= 1) continue
+      if (stop === aboutSection || stop === connectSection) {
+        stop.panel.classList.add('entering')
+      }
       const duration = 680 * Math.min(1, Math.abs(stop.start - from) / innerHeight)
       const start = performance.now()
       let t = 0
@@ -210,6 +215,122 @@ function route(initial = false) {
   navigate(next, initial)
 }
 
+// Wheel events have no gesture ID. Treat a continuous stream (including
+// momentum and direction changes) as one gesture until the wheel goes quiet.
+function initSectionGestures() {
+  const wheelIdle = 240
+  let lastWheel = -Infinity
+  let wheelAxis = null
+  let wheelDistance = 0
+  let reading = false
+  let wheelConsumed = false
+  let touch = null
+
+  function transitioning() {
+    return !!movement || [...document.querySelectorAll('.ws-scene, .ws-lid')]
+      .some(el => el.getAnimations().some(animation => animation.playState === 'running'))
+  }
+
+  function step(direction) {
+    if (transitioning()) return
+    const next = sections[sections.indexOf(currentSection) + direction]
+    if (!next) return
+    // Preserve the existing scroll-history behavior (rail clicks push).
+    history.replaceState(null, '', '#' + next.key)
+    navigate(next)
+  }
+
+  // Let readers finish a long page before a new gesture changes sections.
+  function canReadFurther(dy) {
+    if (currentSection !== aboutSection && currentSection !== connectSection) return false
+    const page = currentSection.panel.firstElementChild
+    return dy < 0 ? page.scrollTop > 1 : page.scrollTop + page.clientHeight < page.scrollHeight - 1
+  }
+
+  function allowsNativeInput() {
+    return viewer.open || document.body.classList.contains('ws-focused')
+  }
+
+  window.addEventListener('wheel', event => {
+    if (event.ctrlKey || (!event.deltaX && !event.deltaY)) return
+    const now = performance.now()
+    if (now - lastWheel >= wheelIdle) {
+      reading = canReadFurther(event.deltaY) && !transitioning()
+      wheelAxis = null
+      wheelDistance = 0
+      wheelConsumed = false
+    }
+    lastWheel = now
+    if (reading && !transitioning()) return
+
+    // Let the existing introduction own its dismissal gesture, including
+    // its trailing momentum after the cover has disappeared.
+    if ($('.is-intro-active') || allowsNativeInput()) {
+      wheelConsumed = true
+      return
+    }
+    if (transitioning()) wheelConsumed = true
+    if (wheelConsumed) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+
+    const gallery = event.target.closest('.filmStrip')
+    if (wheelAxis === null) {
+      wheelAxis = event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)
+        ? 'horizontal' : 'vertical'
+    }
+    if (wheelAxis === 'horizontal') {
+      if (!gallery) event.preventDefault()
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1
+    wheelDistance += event.deltaY * unit
+    if (Math.abs(wheelDistance) < 24) return
+    wheelConsumed = true
+    step(Math.sign(wheelDistance))
+  }, {capture:true, passive:false})
+
+  window.addEventListener('touchstart', event => {
+    if (event.touches.length !== 1 || $('.is-intro-active') || allowsNativeInput()) {
+      touch = null
+      return
+    }
+    const point = event.touches[0]
+    touch = {x:point.clientX, y:point.clientY, axis:null, consumed:transitioning()}
+  }, {capture:true, passive:true})
+
+  window.addEventListener('touchmove', event => {
+    if (!touch || event.touches.length !== 1) return
+    const point = event.touches[0]
+    const dx = touch.x - point.clientX
+    const dy = touch.y - point.clientY
+    if (!touch.axis && Math.max(Math.abs(dx),Math.abs(dy)) >= 8) {
+      touch.axis = Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical'
+    }
+    if (touch.consumed || transitioning()) {
+      touch.consumed = true
+      event.preventDefault()
+      return
+    }
+    if (touch.axis !== 'vertical') return
+    if (canReadFurther(dy)) { touch = null; return }
+    event.preventDefault()
+    if (Math.abs(dy) < 40) return
+    touch.consumed = true
+    step(Math.sign(dy))
+  }, {capture:true, passive:false})
+
+  function endTouch(event) {
+    if (!event.touches.length) touch = null
+  }
+  window.addEventListener('touchend', endTouch, {capture:true, passive:true})
+  window.addEventListener('touchcancel', () => { touch = null }, {capture:true, passive:true})
+}
+
 function initSections() {
   history.scrollRestoration = 'manual'
   const startHome = sectionFromHash().key === 'home'
@@ -224,6 +345,7 @@ function initSections() {
   }
   measureSections()
   route(true)
+  initSectionGestures()
   function remeasure() {
     // Mobile viewport changes can adjust scrollY before the resize event.
     measureSections()
@@ -282,15 +404,21 @@ function show(a,list=[a]){
  if(!viewer.open){opener=document.activeElement;viewer.showModal();document.documentElement.classList.add('locked')}
  stopPlayback()
  const ix=list.indexOf(a)
- const clip=a.source||a.clip&&'media/'+a.clip+'.mp4'
+ const localFilm=a.sourceType==='local' && ['Film','Reel','Shot'].includes(a.type)
+ const clip=localFilm ? a.url : a.source||a.clip&&'media/'+a.clip+'.mp4'
  const desc=a.description||a.note||''
  const poster=a.src||img(a.id)
- const media=a.yt
-  ?'<iframe title="'+a.title+'" src="https://www.youtube-nocookie.com/embed/'+a.yt+'?autoplay=1&playsinline=1&rel=0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>'
+ const media=a.embedUrl
+  ?'<iframe title="'+a.title+'" src="'+a.embedUrl+'" style="aspect-ratio:'+a.ratio+'" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>'
+  :a.yt
+  ?'<iframe title="'+a.title+'" src="'+youtubePlayer(a.yt)+'" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>'
   :clip
    ?'<video playsinline controls autoplay '+(a.clip?'loop':'')+' poster="'+poster+'" src="'+clip+'"></video>'
    :'<img alt="'+a.title+'" src="'+poster+'">'
- const meta=a.source?'Portfolio reel':a.yt?'Short film':'Visual study · Sample media'
+ const link=a.externalUrl || (a.sourceType!=='local' && a.url)
+ const meta=link
+  ? '<a target="_blank" rel="noopener" href="'+link+'">Open on '+(link.includes('youtu.be')?'YouTube':'Facebook')+' ↗</a>'
+  : localFilm?'':a.source?'Portfolio reel':a.yt?'Short film':'Visual study · Sample media'
  viewer.innerHTML='<div class="viewerTop"><span>'+a.type+'</span><button aria-label="Close">'+cross+'</button></div><div class="viewerBody"><div class="screen">'+media+'</div><div class="viewerNote">'+(desc?'<p>'+desc+'</p>':'')+'</div></div><div class="details"><div><h2>'+a.title+'</h2><small>'+meta+'</small></div>'+
  (list.length>1?'<div class="pager"><button class="prev">Prev</button> <span>'+(ix+1)+' / '+list.length+'</span> <button class="next">Next</button></div>':'')+'</div>'
  const v=viewer.querySelector('video')
@@ -334,21 +462,24 @@ function clearViewer(){
 }
 viewer.onclose=clearViewer
 viewer.onclick=e=>{if(e.target===viewer||e.target.classList.contains('screen')||e.target.classList.contains('viewerBody'))viewer.close()}
+function youtubePlayer(id){
+  return 'https://www.youtube-nocookie.com/embed/'+id+
+    '?autoplay=1&playsinline=1&rel=0&origin='+encodeURIComponent(location.origin)
+}
+
+const catalog = (window.MEDIA || []).filter(item=>item.published)
+  .sort((a,b)=>a.order-b.order)
+  .map(item=>({
+    ...item,
+    projectId:item.id,
+    yt:item.sourceType==='YouTube' ? new URL(item.url).pathname.slice(1) : null
+  }))
+
 function canvas(panel, initial){
- workspace = window.renderWorkspace(panel,window.WORKSPACE_CONFIG,{show,reel,projects,photos,fragments,byId,img,play},initial)
+ workspace = window.renderWorkspace(panel,window.WORKSPACE_CONFIG,{show,reel,projects:catalog,photos,fragments,byId,img,play},initial)
 }
 function gallery(panel){
-  // Some sample photographs also serve as film covers or framegrabs.
-  const covers = new Set(projects.map(item=>item.id))
-  const items = [projects[0], fragments[0], photos[0], fragments[1], projects[1],
-    fragments[2], photos[1], projects[2], {...fragments[4], source:'assets/videos/hero.mp4', poster:'media/hero-poster.jpg'},
-    photos[2], fragments[3], ...projects.slice(3), ...photos.slice(3), ...fragments.slice(5)]
-    .filter(item=>{
-      if(item.yt || item.clip || item.source || item.src) return true
-      if(covers.has(item.id)) return false
-      covers.add(item.id)
-      return true
-    })
+  const items = catalog.filter(item=>item.gallery !== false)
   panel.innerHTML = '<div class="filmStrip" tabindex="0" aria-label="Films and photographs"><div class="filmTrack"></div></div><button class="filmClose" aria-label="Close media" hidden>'+cross+'</button>'
   const strip = panel.querySelector('.filmStrip')
   const track = strip.firstElementChild
@@ -358,29 +489,23 @@ function gallery(panel){
   const tiles = items.map(item => {
     const el = document.createElement('div')
     el.className = 'filmTile'
-    const source = item.source || (item.clip && 'media/'+item.clip+'.mp4')
-    const preview = document.createElement(source ? 'video' : 'img')
+    const still = ['Framegrab','Photography'].includes(item.type)
+    const preview = document.createElement('img')
+    preview.alt = ''
+    preview.decoding = 'async'
     const button = document.createElement('button')
     button.setAttribute('aria-label', item.title+', '+item.type)
-    if(source || item.yt) button.innerHTML = '<span>'+play+'</span>'
-    const tile = {el, item, button, preview, ratio:item.ratio || 1}
-    if(source){
-      if(item.poster) preview.poster = item.poster
-      preview.playsInline = true
-      preview.preload = 'metadata'
-      preview.onloadedmetadata = () => {
-        tile.ratio = preview.videoWidth / preview.videoHeight
-        layout()
-      }
-      preview.src = source
-    }else{
-      preview.alt = item.title
-      preview.onload = () => {
-        tile.ratio = preview.naturalWidth / preview.naturalHeight
-        layout()
-      }
-      preview.src = item.src || img(item.id)
+    if(item.description) button.title = item.description
+    if(item.sourceType==='external' && !item.embedUrl){
+      button.setAttribute('aria-label', item.title+(item.private?' (private)':'')+', open on YouTube in a new tab')
+      if(!item.private) button.innerHTML = '<span>↗</span>'
+    }else if(!still) button.innerHTML = '<span>'+play+'</span>'
+    const tile = {el, item, button, preview, still, ratio:item.ratio || 1}
+    if(!item.ratio) preview.onload = () => {
+      tile.ratio = preview.naturalWidth / preview.naturalHeight
+      layout()
     }
+    preview.src = item.thumbnail
     button.onclick = () => openTile(tile)
     el.append(preview, button)
     track.append(el)
@@ -415,7 +540,7 @@ function gallery(panel){
     const w = strip.clientWidth, h = strip.clientHeight
     let focus, split
     if(selected){
-      const ratio = selected.item.yt ? selected.item.videoRatio || 16/9 : selected.ratio
+      const ratio = selected.ratio
       const width = Math.min(w*(w<660 ? .96 : .85), Math.max(1,h-100)*ratio)
       focus = {left:strip.scrollLeft+(w-width)/2, top:(h-width/ratio)/2, width, height:width/ratio}
       split = selected.box.left + selected.box.width/2
@@ -445,6 +570,10 @@ function gallery(panel){
 
   function openTile(tile){
     if(selected) return
+    if(tile.item.sourceType==='external' && !tile.item.embedUrl){
+      window.open(tile.item.url, '_blank', 'noopener')
+      return
+    }
     position = strip.scrollLeft
     selected = tile
     panel.classList.add('watching')
@@ -452,28 +581,49 @@ function gallery(panel){
     arrange()
     close.focus({preventScroll:true})
     const {item, preview, el} = tile
-    if(item.yt){
+    const linkUrl = item.externalUrl || (item.sourceType!=='local' && item.url)
+    if(linkUrl){
+      const link = document.createElement('a')
+      link.className = 'filmSource'
+      link.href = linkUrl
+      link.target = '_blank'
+      link.rel = 'noopener'
+      link.textContent = 'Open on '+(linkUrl.includes('youtu.be')?'YouTube':'Facebook')+' ↗'
+      panel.append(link)
+    }
+    if(tile.still){
+      preview.src = item.url
+    }else if(item.yt || item.embedUrl){
       const frame = document.createElement('iframe')
       frame.title = item.title
       frame.allow = 'autoplay; fullscreen; picture-in-picture'
       frame.referrerPolicy = 'strict-origin-when-cross-origin'
-      frame.src = 'https://www.youtube-nocookie.com/embed/'+item.yt+'?autoplay=1&playsinline=1&rel=0'
+      frame.src = item.embedUrl || youtubePlayer(item.yt)
       el.append(frame)
-    }else if(preview instanceof HTMLVideoElement){
-      preview.currentTime = 0
-      preview.controls = true
-      preview.play().catch(()=>{}) // Native controls remain available if autoplay is blocked.
+    }else{
+      const video = document.createElement('video')
+      video.controls = true
+      video.playsInline = true
+      video.poster = item.thumbnail
+      video.src = item.url
+      preview.replaceWith(video)
+      video.play().catch(()=>{}) // Keep native controls if autoplay is blocked.
     }
   }
 
   function collapse(){
     if(!selected) return
-    const {el, preview, button} = selected
+    const {el, preview, button, item, still} = selected
     selected = null
+    panel.querySelector('.filmSource')?.remove()
     el.querySelector('iframe')?.remove()
-    if(preview instanceof HTMLVideoElement){
-      preview.pause()
-      preview.controls = false
+    if(still) preview.src = item.thumbnail
+    const video = el.querySelector('video')
+    if(video){
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
+      video.replaceWith(preview)
     }
     panel.classList.add('restoring')
     clearTimeout(restoreTimer)
@@ -517,11 +667,48 @@ function project(){
   $('.film').outerHTML='<iframe title="'+a.title+'" class="film" src="https://www.youtube-nocookie.com/embed/'+a.yt+'?autoplay=1&playsinline=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>'
  }
 }
-function about(panel){
- panel.innerHTML='<div class="aboutImage"><img src="'+img(2)+'" alt="Dhaka through a rain-streaked window"><span>Dhaka, Bangladesh</span></div><article><h1>Hi, I’m <em>Towhid.</em></h1><p>I’m a filmmaker and editor based in Dhaka. I shoot documentaries, short films and the occasional fifteen seconds that take an entire day to get right.</p><p>I studied computer science at North South University. When I’m away from the camera, I build tools for the parts of editing I wish were easier, like adding Bangla captions.</p><div><a href="mailto:'+email+'">Email</a><a target="_blank" rel="noopener" href="https://www.instagram.com/rd.aslam_12/">Instagram</a><a target="_blank" rel="noopener" href="https://github.com/rdaslam12">GitHub</a></div></article>'
+function notebook(number, title, content) {
+  return `<div class="paperDesk">
+    <article class="notebook">
+      <div class="folio" aria-hidden="true">Towhid Aslam <i></i> ${number} / 02</div>
+      <div class="pageCopy">
+        <h1>${title}<em>.</em></h1>
+        ${content}
+      </div>
+    </article>
+  </div>`
 }
-function connect(panel){
- panel.innerHTML='<section class="connectPage"><h1>Connect<span>.</span></h1><p class="connectNote">Based in Dhaka, Bangladesh. Available for documentary filmmaking, editing and creative collaborations.</p><ul class="connectList"><li><span>Email</span><a href="mailto:'+email+'">'+email+'</a></li><li><span>Instagram</span><a target="_blank" rel="noopener" href="https://www.instagram.com/rd.aslam_12/">@rd.aslam_12</a></li><li><span>GitHub</span><a target="_blank" rel="noopener" href="https://github.com/rdaslam12">github.com/rdaslam12</a></li><li><span>Letterboxd</span><a target="_blank" rel="noopener" href="https://letterboxd.com/RdAslam/">letterboxd.com/RdAslam</a></li></ul></section>'
+
+function about(panel) {
+  panel.innerHTML = `<div class="aboutImage"><img src="assets/about/portrait.png" alt="Towhid Aslam in profile"></div>` +
+    notebook('01', 'Hi, I’m <em>Towhid</em>', `
+      <p>I’m a filmmaker and editor based in Dhaka, Bangladesh. I shoot documentaries, short films and the occasional fifteen seconds that take an entire day to get right.</p>
+      <p>I spent several formative years at Reminiscence Photography, where working on wedding films taught me how to capture authentic emotions and shape real moments into compelling narratives.</p>
+      <p>Today, I work independently across documentaries, commercial projects and creative films, taking stories from concept to final frame. I’m particularly drawn to human stories and the histories behind them.</p>
+      <p>I studied computer science at North South University. When I’m away from the camera, I build tools for the parts of editing I wish were easier, like adding Bangla captions.</p>`)
+}
+
+function connect(panel) {
+  panel.innerHTML = `<div class="connectContent">
+    <div class="connectCopy">
+      <p class="connectName">Towhid Aslam</p>
+      <h1>Connect<em>.</em></h1>
+      <p class="connectNote">Based in Dhaka, Bangladesh. Available for documentary filmmaking, editing and creative collaborations.</p>
+      <a class="connectEmail" href="mailto:${email}">
+        <span class="connectChannel">Email</span>
+        <span class="connectAddress">${email}</span>
+        <span class="connectArrow" aria-hidden="true">↗</span>
+      </a>
+      <ul class="connectList">
+        <li><a target="_blank" rel="noopener" href="https://www.instagram.com/rd.aslam_12/"><span class="connectChannel">Instagram</span><span class="connectAddress">@rd.aslam_12</span><span class="connectArrow" aria-hidden="true">↗</span></a></li>
+        <li><a target="_blank" rel="noopener" href="https://github.com/rdaslam12"><span class="connectChannel">GitHub</span><span class="connectAddress">github.com/rdaslam12</span><span class="connectArrow" aria-hidden="true">↗</span></a></li>
+        <li><a target="_blank" rel="noopener" href="https://letterboxd.com/RdAslam/"><span class="connectChannel">Letterboxd</span><span class="connectAddress">letterboxd.com/RdAslam</span><span class="connectArrow" aria-hidden="true">↗</span></a></li>
+      </ul>
+    </div>
+  </div>
+  <figure class="connectPhoto">
+    <img src="assets/about/connect-lenses.webp" alt="Two camera lenses on an editing desk" width="1200" height="1796" loading="lazy" decoding="async">
+  </figure>`
 }
 if(isProject){
  document.body.className='project'
