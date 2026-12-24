@@ -1,6 +1,5 @@
 const $ = selector => document.querySelector(selector)
-const page = (location.pathname.split('/').pop().split('.')[0] || 'index')
-const home = page === 'index'
+const isProject = location.pathname.endsWith('/project.html')
 const main = $('main'), viewer = $('dialog')
 const email = 'rdaslam28@gmail.com'
 const sourceReel = 'https://towhidaslam.onrender.com/assets/videos/hero.mp4'
@@ -36,75 +35,229 @@ const fragments = [
 ]
 const byId = (list,n)=>list.find(x=>x.id===n)
 const reel = {id:9,title:'Showreel',type:'Film',source:sourceReel}
-const pageTitles = {
-  index: 'Towhid Aslam · Film & Photography',
-  projects: 'Films · Towhid Aslam',
-  project: 'Film · Towhid Aslam',
-  about: 'About · Towhid Aslam',
-  connect: 'Connect · Towhid Aslam'
-}
-document.body.className = home?'home':page
-document.title = pageTitles[page] || 'Towhid Aslam · Film & Photography'
-const activeNavKey = home ? 'home' : (page === 'project' || page === 'projects' ? 'films' : page)
-const navItems = [
-  { key: 'home', label: 'Home', href: 'index.html' },
-  { key: 'films', label: 'Films', href: 'projects.html' },
-  { key: 'about', label: 'About', href: 'about.html' },
-  { key: 'connect', label: 'Connect', href: 'connect.html' }
+const sections = [
+  { key: 'home', label: 'Home', render: canvas },
+  { key: 'films', label: 'Films', render: gallery },
+  { key: 'about', label: 'About', render: about },
+  { key: 'connect', label: 'Connect', render: connect }
 ]
-$('header').innerHTML =
-  '<nav class="site-rail" aria-label="Primary">' +
-  navItems
-    .map(
-      item =>
-        '<a class="rail-tab" data-nav-key="' +
-        item.key +
-        '" href="' +
-        item.href +
-        '"' +
-        (item.key === activeNavKey ? ' aria-current="page"' : '') +
-        '><span class="rail-leaf"><span class="rail-label">' +
-        item.label +
-        '</span></span></a>'
-    )
-    .join('') +
-  '</nav>'
-;(function initNavFold() {
-  const tabs = document.querySelectorAll('.rail-tab')
-  let prevKey = null
-  try {
-    prevKey = sessionStorage.getItem('ws_prev_nav_key')
-    sessionStorage.setItem('ws_prev_nav_key', activeNavKey)
-  } catch (_) {}
+// Home and Films are two scroll stops on the same sticky workspace.
+const [homeSection, filmsSection, aboutSection, connectSection] = sections
+const surfaces = sections.filter(section => section !== filmsSection)
+const surface = section => section === filmsSection ? homeSection : section
+const indexPath = isProject ? 'index.html' : ''
+const homeTitle = document.title
+let currentSection
+let workspace
 
-  function triggerFold(tab) {
-    if (!tab) return
-    tabs.forEach(t => t.classList.remove('is-folding'))
-    void tab.offsetWidth
-    tab.classList.add('is-folding')
-  }
+$('header').innerHTML = '<nav class="site-rail" aria-label="Primary">' +
+  sections.map(({key, label}) =>
+    `<a class="rail-tab" data-nav-key="${key}" href="${indexPath}#${key}"><span class="rail-leaf"><span class="rail-label">${label}</span></span></a>`
+  ).join('') + '</nav>'
+const footerLinks = `<a href="${indexPath}#home">Towhid Aslam</a><a href="mailto:${email}">${email}</a>`
 
-  if (prevKey && prevKey !== activeNavKey) {
-    triggerFold(document.querySelector('.rail-tab[aria-current="page"]'))
-  }
-
-  tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      const key = tab.dataset.navKey
-      if (key) {
-        tabs.forEach(t => {
-          if (t === tab) t.setAttribute('aria-current', 'page')
-          else t.removeAttribute('aria-current')
-        })
-        try {
-          sessionStorage.setItem('ws_prev_nav_key', activeNavKey)
-        } catch (_) {}
-      }
-      triggerFold(tab)
-    })
+function updateRail(key, animate = false) {
+  document.querySelectorAll('.rail-tab').forEach(tab => {
+    tab.classList.remove('is-folding')
+    if (tab.dataset.navKey === key) {
+      tab.setAttribute('aria-current', 'page')
+      if (animate) tab.classList.add('is-folding')
+    } else tab.removeAttribute('aria-current')
   })
-})()
-$('footer').innerHTML = home?'<div class="location"><i></i>Dhaka, BD <time></time></div><a href="mailto:'+email+'">'+email+'</a>':'<a href="index.html">Towhid Aslam</a><a href="mailto:'+email+'">'+email+'</a>'
+}
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+let movement
+let alignedToStart = true
+
+function leaveSection(section) {
+  section.collapse?.()
+  if (section.key === 'home') workspace.deactivate()
+  if (viewer.open) {
+    opener = null
+    viewer.close()
+    clearViewer()
+  }
+  section.panel.querySelectorAll('.hasClip video').forEach(video => {
+    video.pause()
+    video.classList.remove('live')
+  })
+}
+
+function changeSection(next) {
+  if (currentSection === next) return
+  const initial = !currentSection
+  if (!initial) leaveSection(currentSection)
+  currentSection = next
+  const home = next.key === 'home'
+  document.body.dataset.active = next.key
+  document.title = home ? homeTitle : next.label + ' · Towhid Aslam'
+  $('meta[name="theme-color"]').content = home ? '#6d553b' : '#f8f7f2'
+  updateRail(next.key, !initial)
+}
+
+// Use normal-flow distances. Sticky bounding boxes stop moving once pinned.
+function measureSections() {
+  let start = 0
+  for (const section of sections) {
+    const height = surface(section).panel.getBoundingClientRect().height
+    section.start = start
+    section.panel.style.setProperty('--panel-height', height + 'px')
+    start += height
+    section.end = start
+  }
+}
+
+let laptopOpen = false
+
+function setLaptop(open, initial = false) {
+  if (open === laptopOpen) return
+  laptopOpen = open
+  if (open) workspace.openFilms(initial)
+  else workspace.deactivate()
+}
+
+// The last scroll interval moves the sheet horizontally over pinned About.
+function positionConnect() {
+  const remaining = Math.max(0, connectSection.start - scrollY)
+  const travel = filmsSection.end - filmsSection.start
+  const x = Math.min(1, remaining / travel)
+  connectSection.panel.style.translate = reducedMotion.matches ? '' :
+    `${x * 100}% ${-Math.min(remaining, travel)}px`
+}
+
+function syncScroll() {
+  if (movement) return
+  positionConnect()
+  const y = scrollY + innerHeight / 2
+  const next = sections.find(section => section.end > y) || sections.at(-1)
+  if (currentSection !== next) {
+    changeSection(next)
+    setLaptop(next === filmsSection)
+    if (next === homeSection) workspace.activate()
+  }
+  alignedToStart = Math.abs(scrollY - next.start) < 2
+  for (const section of surfaces) {
+    const end = section === homeSection ? filmsSection.end : section.end
+    section.panel.inert = end <= scrollY + 0.5 || section.start >= scrollY + innerHeight - 0.5
+  }
+  if (location.hash !== '#' + next.key) history.replaceState(null, '', '#' + next.key)
+}
+
+// Physical order: Films ↔ closed desk ↔ About ↔ Connect.
+// Only the destination owns the rail, title and history. Replanning starts
+// from the current scroll offset and any live hinge/camera transitions.
+async function navigate(next, initial = false) {
+  if (!initial && movement?.destination === next) return
+  const previous = currentSection
+  const trip = movement = { destination: next, stage: null }
+  changeSection(next)
+  alignedToStart = true
+  main.inert = true
+  const animate = !initial && !reducedMotion.matches
+  const desk = surface(next) === homeSection
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+
+  if (next !== filmsSection) setLaptop(false)
+  if (animate && !desk) {
+    trip.stage = homeSection
+    const closing = [...document.querySelectorAll('.ws-scene, .ws-lid')]
+      .flatMap(el => el.getAnimations()).map(animation => animation.finished)
+    if (closing.length) await Promise.allSettled(closing)
+    if (movement !== trip) return
+  }
+
+  // Home and Films show the same workspace at either scroll stop.
+  if (animate && (!desk || scrollY > filmsSection.start)) {
+    if (scrollY < filmsSection.start) window.scrollTo(0, filmsSection.start)
+    const target = desk ? filmsSection : next
+    const crossingAbout = (scrollY < aboutSection.start && target === connectSection) ||
+      (scrollY > aboutSection.start && desk)
+    const stops = crossingAbout ? [aboutSection, target] : [target]
+    for (const stop of stops) {
+      trip.stage = stop === filmsSection ? homeSection : stop
+      const from = scrollY
+      if (Math.abs(stop.start - from) <= 1) continue
+      const duration = 680 * Math.min(1, Math.abs(stop.start - from) / innerHeight)
+      const start = performance.now()
+      let t = 0
+      while (t < 1) {
+        await frame()
+        if (movement !== trip) return
+        t = Math.min(1, (performance.now() - start) / duration)
+        const progress = t * t * (3 - 2 * t)
+        window.scrollTo(0, from + (stop.start - from) * progress)
+        positionConnect()
+      }
+    }
+  }
+  window.scrollTo(0, next.start)
+  setLaptop(next === filmsSection, initial)
+  if (next === homeSection && previous && previous !== next) workspace.activate()
+  movement = null
+  main.inert = false
+  syncScroll()
+  if (!initial && !$('header').contains(document.activeElement)) next.panel.focus({preventScroll:true})
+}
+
+function sectionFromHash() {
+  return sections.find(section => '#' + section.key === location.hash) || sections[0]
+}
+
+function route(initial = false) {
+  const next = sectionFromHash()
+  if (location.hash !== '#' + next.key) history.replaceState(null, '', '#' + next.key)
+  navigate(next, initial)
+}
+
+function initSections() {
+  history.scrollRestoration = 'manual'
+  const startHome = sectionFromHash().key === 'home'
+  for (const section of sections) {
+    const panel = section.panel = $('#panel-' + section.key)
+    if (section.key === 'home') section.render(panel, startHome)
+    else {
+      panel.innerHTML = '<div class="panel-content"></div>'
+      if (section === filmsSection) workspace.mountFilms(panel)
+      section.render(panel.firstElementChild)
+    }
+  }
+  measureSections()
+  route(true)
+  function remeasure() {
+    // Mobile viewport changes can adjust scrollY before the resize event.
+    measureSections()
+    if (movement) return
+    if (alignedToStart) window.scrollTo(0, currentSection.start)
+    syncScroll()
+  }
+  window.addEventListener('resize', remeasure)
+  const observer = new ResizeObserver(remeasure)
+  sections.forEach(({panel}) => observer.observe(panel))
+
+  // A hotspot can still be exposed during a partial scroll. Restore its full
+  // viewport before the workspace starts its own zoom and locks scrolling.
+  sections[0].panel.addEventListener('click', event => {
+    if (scrollY > 0 && event.target.closest('.ws-hotspot:not([href="#films"])')) {
+      window.scrollTo(0, 0)
+      syncScroll()
+    }
+  }, true)
+
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href^="#"]')
+    if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    const next = sections.find(section => '#' + section.key === link.hash)
+    if (!next) return
+    event.preventDefault()
+    if (location.hash !== link.hash) history.pushState(null, '', link.hash)
+    navigate(next)
+  })
+  window.addEventListener('hashchange', () => route())
+  window.addEventListener('scroll', syncScroll, {passive:true})
+  reducedMotion.addEventListener('change', () => navigate(currentSection, true))
+}
+
 function picture(item,preview=true){
  return '<img draggable="false" alt="'+item.title+'" src="'+img(item.id)+'">'+(preview&&item.clip?'<video playsinline muted loop preload="none" src="media/'+item.clip+'.mp4"></video>':'')+(item.clip||item.source||item.yt?'<span class="play">'+play+'</span>':'')
 }
@@ -112,7 +265,7 @@ function previews(){
  document.querySelectorAll('.hasClip').forEach(el=>{
   const v=el.querySelector('video')
   if(!v)return
-  el.onpointerenter=e=>{if(e.pointerType==='mouse'&&!matchMedia('(prefers-reduced-motion:reduce)').matches)v.play().then(()=>v.classList.add('live')).catch(()=>{})}
+  el.onpointerenter=e=>{if(e.pointerType==='mouse'&&!matchMedia('(prefers-reduced-motion:reduce)').matches)v.play().then(()=>{if(!v.paused)v.classList.add('live')}).catch(()=>{})}
   el.onpointerleave=()=>{v.pause();v.classList.remove('live')}
  })
 }
@@ -170,45 +323,211 @@ function show(a,list=[a]){
  viewer.ontouchend=e=>{let dist=e.changedTouches[0].clientX-start;if(list.length>1&&e.target.tagName!=='VIDEO'&&e.target.tagName!=='IFRAME'&&Math.abs(dist)>60)step(dist<0?1:-1)}
  viewer.querySelector('button').focus({preventScroll:true})
 }
-viewer.onclose=()=>{stopPlayback();viewer.innerHTML='';document.documentElement.classList.remove('locked');opener?.focus({preventScroll:true})}
-viewer.onclick=e=>{if(e.target===viewer||e.target.classList.contains('screen')||e.target.classList.contains('viewerBody'))viewer.close()}
-function canvas(){
- if(window.renderWorkspace&&window.WORKSPACE_CONFIG){
-  window.renderWorkspace(main,window.WORKSPACE_CONFIG,{show,reel,projects,photos,fragments,byId,img,play})
- }
+function clearViewer(){
+ if(viewer.open)return
+ stopPlayback()
+ viewer.replaceChildren()
+ viewer.onkeydown=viewer.ontouchstart=viewer.ontouchend=null
+ document.documentElement.classList.remove('locked')
+ opener?.focus({preventScroll:true})
+ opener=null
 }
-function gallery(){
- const list=projects
- main.innerHTML='<div class="galleryHead"><h1>Films<span>.</span></h1><div class="filters"></div></div><div class="gallery"></div>'
- const filters=['Gallery','List']
- function render(filter){
-  $('.gallery').className='gallery'+(filter==='List'?' list':'')
-  $('.gallery').innerHTML=list.map((a,i)=>'<button aria-label="'+a.title+', '+a.type+'" class="work '+(a.clip?'hasClip':'')+'"><span class="media">'+picture(a)+'</span><span class="caption"><span>'+a.title+'</span><small>'+a.type+'</small></span></button>').join('')
-  document.querySelectorAll('.work').forEach((el,i)=>el.onclick=()=>selectItem(list[i],list))
-  previews()
-  document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===filter))
- }
- filters.forEach(f=>{const btn=document.createElement('button');btn.textContent=f;btn.onclick=()=>render(f);$('.filters').append(btn)})
- render(filters[0])
+viewer.onclose=clearViewer
+viewer.onclick=e=>{if(e.target===viewer||e.target.classList.contains('screen')||e.target.classList.contains('viewerBody'))viewer.close()}
+function canvas(panel, initial){
+ workspace = window.renderWorkspace(panel,window.WORKSPACE_CONFIG,{show,reel,projects,photos,fragments,byId,img,play},initial)
+}
+function gallery(panel){
+  // Some sample photographs also serve as film covers or framegrabs.
+  const covers = new Set(projects.map(item=>item.id))
+  const items = [projects[0], fragments[0], photos[0], fragments[1], projects[1],
+    fragments[2], photos[1], projects[2], {...fragments[4], source:'assets/videos/hero.mp4', poster:'media/hero-poster.jpg'},
+    photos[2], fragments[3], ...projects.slice(3), ...photos.slice(3), ...fragments.slice(5)]
+    .filter(item=>{
+      if(item.yt || item.clip || item.source || item.src) return true
+      if(covers.has(item.id)) return false
+      covers.add(item.id)
+      return true
+    })
+  panel.innerHTML = '<div class="filmStrip" tabindex="0" aria-label="Films and photographs"><div class="filmTrack"></div></div><button class="filmClose" aria-label="Close media" hidden>'+cross+'</button>'
+  const strip = panel.querySelector('.filmStrip')
+  const track = strip.firstElementChild
+  const close = panel.querySelector('.filmClose')
+  let selected, restoreTimer, position = 0
+
+  const tiles = items.map(item => {
+    const el = document.createElement('div')
+    el.className = 'filmTile'
+    const source = item.source || (item.clip && 'media/'+item.clip+'.mp4')
+    const preview = document.createElement(source ? 'video' : 'img')
+    const button = document.createElement('button')
+    button.setAttribute('aria-label', item.title+', '+item.type)
+    if(source || item.yt) button.innerHTML = '<span>'+play+'</span>'
+    const tile = {el, item, button, preview, ratio:item.ratio || 1}
+    if(source){
+      if(item.poster) preview.poster = item.poster
+      preview.playsInline = true
+      preview.preload = 'metadata'
+      preview.onloadedmetadata = () => {
+        tile.ratio = preview.videoWidth / preview.videoHeight
+        layout()
+      }
+      preview.src = source
+    }else{
+      preview.alt = item.title
+      preview.onload = () => {
+        tile.ratio = preview.naturalWidth / preview.naturalHeight
+        layout()
+      }
+      preview.src = item.src || img(item.id)
+    }
+    button.onclick = () => openTile(tile)
+    el.append(preview, button)
+    track.append(el)
+    return tile
+  })
+
+  // Pack each new item into the shortest horizontal row.
+  function layout(){
+    const w = strip.clientWidth, h = strip.clientHeight
+    if(!w || !h) return
+    const gap = w < 660 ? 8 : 14
+    const weights = h > w * 1.7 ? [1,.83,1.21,.9,1.06] :
+      h > w ? [1,1.2,.86,1.04] : h < 470 || w > 2.05*h ? [1.15,.85] : [1.05,1.23,.84]
+    const unit = (h-gap*(weights.length+1))/weights.reduce((a,b)=>a+b)
+    let y = gap
+    const rows = weights.map(weight => {
+      const row = {x:gap, y, height:weight*unit}
+      y += row.height+gap
+      return row
+    })
+    for(const tile of tiles){
+      const row = rows.reduce((a,b)=>a.x <= b.x ? a : b)
+      tile.box = {left:row.x, top:row.y, width:row.height*tile.ratio, height:row.height}
+      row.x += tile.box.width+gap
+    }
+    track.style.width = Math.max(w,...rows.map(row=>row.x))+'px'
+    if(selected) strip.scrollLeft = position
+    arrange()
+  }
+
+  function arrange(){
+    const w = strip.clientWidth, h = strip.clientHeight
+    let focus, split
+    if(selected){
+      const ratio = selected.item.yt ? selected.item.videoRatio || 16/9 : selected.ratio
+      const width = Math.min(w*(w<660 ? .96 : .85), Math.max(1,h-100)*ratio)
+      focus = {left:strip.scrollLeft+(w-width)/2, top:(h-width/ratio)/2, width, height:width/ratio}
+      split = selected.box.left + selected.box.width/2
+      // Open each row at its nearest seam, keeping both banks of tiles intact.
+      for(const row of new Set(tiles.map(tile=>tile.box.top))){
+        const line = tiles.filter(tile=>tile.box.top===row)
+        const before = line.filter(tile=>tile.box.left+tile.box.width/2 < split)
+        const after = line.filter(tile=>tile.box.left+tile.box.width/2 >= split && tile !== selected)
+        const last = before.at(-1)?.box
+        const first = after[0]?.box
+        const left = last && Math.min(0,focus.left-10-last.left-last.width)
+        const right = first && Math.max(0,focus.left+focus.width+10-first.left)
+        for(const tile of before) tile.shift = left
+        for(const tile of after) tile.shift = right
+      }
+    }
+    for(const tile of tiles){
+      const box = tile.box
+      tile.el.inert = !!selected && tile !== selected
+      tile.el.classList.toggle('focused',tile === selected)
+      const shift = selected && tile !== selected ? tile.shift : 0
+      const target = tile === selected ? focus : box
+      for(const key in target) tile.el.style[key] = target[key]+'px'
+      tile.el.style.transform = 'translateX('+shift+'px)'
+    }
+  }
+
+  function openTile(tile){
+    if(selected) return
+    position = strip.scrollLeft
+    selected = tile
+    panel.classList.add('watching')
+    close.hidden = false
+    arrange()
+    close.focus({preventScroll:true})
+    const {item, preview, el} = tile
+    if(item.yt){
+      const frame = document.createElement('iframe')
+      frame.title = item.title
+      frame.allow = 'autoplay; fullscreen; picture-in-picture'
+      frame.referrerPolicy = 'strict-origin-when-cross-origin'
+      frame.src = 'https://www.youtube-nocookie.com/embed/'+item.yt+'?autoplay=1&playsinline=1&rel=0'
+      el.append(frame)
+    }else if(preview instanceof HTMLVideoElement){
+      preview.currentTime = 0
+      preview.controls = true
+      preview.play().catch(()=>{}) // Native controls remain available if autoplay is blocked.
+    }
+  }
+
+  function collapse(){
+    if(!selected) return
+    const {el, preview, button} = selected
+    selected = null
+    el.querySelector('iframe')?.remove()
+    if(preview instanceof HTMLVideoElement){
+      preview.pause()
+      preview.controls = false
+    }
+    panel.classList.add('restoring')
+    clearTimeout(restoreTimer)
+    el.classList.add('returning')
+    restoreTimer = setTimeout(()=>{
+      panel.classList.remove('restoring')
+      for(const tile of tiles) tile.el.classList.remove('returning')
+    },550)
+    close.hidden = true
+    strip.scrollLeft = position
+    arrange()
+    panel.classList.remove('watching')
+    button.focus({preventScroll:true})
+  }
+  filmsSection.collapse = collapse
+  close.onclick = collapse
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape' || currentSection!==filmsSection) return
+    if(selected) collapse()
+    else $('[data-nav-key="home"]').click()
+  })
+  strip.addEventListener('click',event=>{
+    if(selected && !event.target.closest('button, video, iframe')) collapse()
+  })
+  strip.addEventListener('wheel',event=>{
+    if(event.ctrlKey) return
+    event.preventDefault()
+    if(selected) return
+    const delta = Math.abs(event.deltaX)>Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+    strip.scrollLeft += delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? strip.clientWidth : 1)
+  },{passive:false})
+  new ResizeObserver(layout).observe(strip)
+  layout()
 }
 function project(){
  const a=projects[Number(new URLSearchParams(location.search).get('id'))]||projects[0]
  const next=projects[(a.index+1)%projects.length]
  document.title=a.title+' · Towhid Aslam'
- main.innerHTML='<div class="breadcrumb"><a href="projects.html">All films</a><span>Sample cover · '+a.type+'</span></div><h1>'+a.title+'</h1><button class="film" aria-label="Play '+a.title+'"><img alt="" src="'+img(a.id)+'"><span>'+play+' Play film</span></button><div class="info"><p>Direction &amp; editing<br><b>Towhid Aslam</b></p><a target="_blank" rel="noopener" href="https://youtu.be/'+a.yt+'">Watch on YouTube</a></div><a class="nextFilm" href="project.html?id='+next.index+'">Next film <em>'+next.title+'</em></a>'
+ main.innerHTML='<div class="breadcrumb"><a href="index.html#films">All films</a><span>Sample cover · '+a.type+'</span></div><h1>'+a.title+'</h1><button class="film" aria-label="Play '+a.title+'"><img alt="" src="'+img(a.id)+'"><span>'+play+' Play film</span></button><div class="info"><p>Direction &amp; editing<br><b>Towhid Aslam</b></p><a target="_blank" rel="noopener" href="https://youtu.be/'+a.yt+'">Watch on YouTube</a></div><a class="nextFilm" href="project.html?id='+next.index+'">Next film <em>'+next.title+'</em></a>'
  $('.film').onclick=()=>{
   $('.film').outerHTML='<iframe title="'+a.title+'" class="film" src="https://www.youtube-nocookie.com/embed/'+a.yt+'?autoplay=1&playsinline=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>'
  }
 }
-function about(){
- main.innerHTML='<div class="aboutImage"><img src="'+img(2)+'" alt="Dhaka through a rain-streaked window"><span>Dhaka, Bangladesh</span></div><article><h1>Hi, I’m <em>Towhid.</em></h1><p>I’m a filmmaker and editor based in Dhaka. I shoot documentaries, short films and the occasional fifteen seconds that take an entire day to get right.</p><p>I studied computer science at North South University. When I’m away from the camera, I build tools for the parts of editing I wish were easier, like adding Bangla captions.</p><div><a href="mailto:'+email+'">Email</a><a target="_blank" rel="noopener" href="https://www.instagram.com/rd.aslam_12/">Instagram</a><a target="_blank" rel="noopener" href="https://github.com/rdaslam12">GitHub</a></div></article>'
+function about(panel){
+ panel.innerHTML='<div class="aboutImage"><img src="'+img(2)+'" alt="Dhaka through a rain-streaked window"><span>Dhaka, Bangladesh</span></div><article><h1>Hi, I’m <em>Towhid.</em></h1><p>I’m a filmmaker and editor based in Dhaka. I shoot documentaries, short films and the occasional fifteen seconds that take an entire day to get right.</p><p>I studied computer science at North South University. When I’m away from the camera, I build tools for the parts of editing I wish were easier, like adding Bangla captions.</p><div><a href="mailto:'+email+'">Email</a><a target="_blank" rel="noopener" href="https://www.instagram.com/rd.aslam_12/">Instagram</a><a target="_blank" rel="noopener" href="https://github.com/rdaslam12">GitHub</a></div></article>'
 }
-function connect(){
- main.innerHTML='<section class="connectPage"><h1>Connect<span>.</span></h1><p class="connectNote">Based in Dhaka, Bangladesh. Available for documentary filmmaking, editing and creative collaborations.</p><ul class="connectList"><li><span>Email</span><a href="mailto:'+email+'">'+email+'</a></li><li><span>Instagram</span><a target="_blank" rel="noopener" href="https://www.instagram.com/rd.aslam_12/">@rd.aslam_12</a></li><li><span>GitHub</span><a target="_blank" rel="noopener" href="https://github.com/rdaslam12">github.com/rdaslam12</a></li><li><span>Letterboxd</span><a target="_blank" rel="noopener" href="https://letterboxd.com/RdAslam/">letterboxd.com/RdAslam</a></li></ul></section>'
+function connect(panel){
+ panel.innerHTML='<section class="connectPage"><h1>Connect<span>.</span></h1><p class="connectNote">Based in Dhaka, Bangladesh. Available for documentary filmmaking, editing and creative collaborations.</p><ul class="connectList"><li><span>Email</span><a href="mailto:'+email+'">'+email+'</a></li><li><span>Instagram</span><a target="_blank" rel="noopener" href="https://www.instagram.com/rd.aslam_12/">@rd.aslam_12</a></li><li><span>GitHub</span><a target="_blank" rel="noopener" href="https://github.com/rdaslam12">github.com/rdaslam12</a></li><li><span>Letterboxd</span><a target="_blank" rel="noopener" href="https://letterboxd.com/RdAslam/">letterboxd.com/RdAslam</a></li></ul></section>'
 }
-if(home)canvas()
-else if(page==='project')project()
-else if(page==='about')about()
-else if(page==='connect')connect()
-else gallery()
-
+if(isProject){
+ document.body.className='project'
+ $('footer').innerHTML = footerLinks
+ updateRail('films')
+ project()
+}else{
+ initSections()
+}

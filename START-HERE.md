@@ -2,11 +2,39 @@
 
 Open this entire folder in the Antigravity desktop app or VS Code. Use the same folder in both apps, with one agent writing at a time. Keep this folder separate from your current GitHub checkout until the design is ready.
 
+## About and Connect publication
+
+- In `portfolio.js`, `navigate()` routes through the closed workspace, About and Connect in physical order. It waits for the existing Films camera and lid transitions before raising About. New destinations take over from the current position. Only the requested destination changes history.
+- About rises from below. `positionConnect()` translates the final scroll interval into a horizontal slide above About. Paper edges live in `style.css`. Direct loads and reduced motion go straight to the requested panel.
+
+## Experimental laptop view for Films
+
+- The desk laptop and Films tab both open `#films`. Home and Films share a sticky workspace with two scroll positions. Home or Escape reverses the camera. When media is expanded, the first Escape closes the media.
+- `portfolio.js` mounts the original Films panel once in the lid. The gallery keeps its horizontal position and uses its two-row layout on very wide displays. About and Connect retain their own panels.
+- `workspace.config.js` sets the hinge and timing. `workspace.js` frames the hinge with the existing focus controller. `workspace.css` handles the lid, keyboard, bezel and gallery reveal. Portrait screens adapt the lid to the viewport during the zoom. Direct Films links and reduced motion open in the focused position.
+
+## Stage 4 single-viewport sections and Films gallery
+
+- Films, About and Connect fit one viewport each. Stage 3 still handles navigation between panels.
+- `gallery()` in `portfolio.js` combines existing projects, fragments and photographs. It skips repeated stills and uses the local hero video for the reel shot. Local videos and images supply their own dimensions. YouTube embeds default to 16:9 unless the item sets `videoRatio`.
+- Wheel, trackpad and touch browse Films horizontally. A tile opens in place. Escape or the close button restores the strip. Leaving Films stops playback.
+
+## Stage 3 layered scrolling and navigation
+
+The frontend files are at the root of this checkout. Earlier starter instructions referring to a site/ subdirectory or separate collection pages are historical.
+
+- `index.html` owns the left rail, one main landmark with four sections and a shared media dialog. Use `#home`, `#films`, `#about` or `#connect`. Empty and unknown hashes resolve to Home.
+- `portfolio.js` mounts all four sections once. The panel IDs use a `panel-` prefix so native fragment jumps cannot race the transition. Rail clicks push history entries. Direct links and history traversal use `route()`. Manual scrolling updates the current hash at the viewport midpoint without adding history entries.
+- In `style.css`, later sticky sections cover earlier ones in document order. `measureSections()` tracks full heights with a ResizeObserver so long sections pin only after the last content reaches the viewport. Keep the main container free of nested scrollbars.
+- `navigate()` moves the live panels for rail clicks and history changes. The rail remains available for another selection. Reduced motion uses normal scrolling and immediate navigation. `changeSection()` coordinates the active rail tab, title and playback.
+- `workspace.js` owns one focus controller, clock and monitor. Deactivation cancels the introduction and pending focus, releases the rail and silences playback. Returning restores the wide view and muted reel. The session cover is eligible only on an initial Home load. The intro name uses the existing sans-serif fallback when Trobosh is unavailable locally.
+- `projects.html`, `about.html` and `connect.html` redirect to the matching hash. Legacy film links still use `project.html?id=N`. The detail page shares the rail and links back to `index.html#films`.
+
 ## Preview on your Mac
 
-For a quick look, open site/index.html in your browser. To check videos and page navigation over HTTP, run this from a terminal in the extracted folder.
+For a quick look, open index.html in your browser. To check videos and page navigation over HTTP, run this from a terminal in the extracted folder.
 
-    python3 -m http.server 8000 --bind 127.0.0.1 --directory site
+    python3 -m http.server 8000 --bind 127.0.0.1
 
 Visit http://127.0.0.1:8000/ and refresh after changes. Stop the server with Control+C. Internet access is needed for YouTube and the original Render reel. The local stills, fonts and example montages are included.
 
@@ -49,7 +77,7 @@ Keep original footage and client masters on your drives. Keep web-sized stills a
 
 The worksheet is a planning file. Editing it does not change the website yet. The five YouTube IDs and legacy IDs come from the original portfolio. Verify titles, credits, availability and permission before launch. The original site uses unusual IDs for two titles, so match by video ID before changing links.
 
-Only site/ contains the deployable frontend. Its files match the first private demo. The demo includes generated artwork, sample notes, sample montages and draft bio copy. Remove or replace them before public use. Replace the old Render reel URL with a durable source before switching the old site over. Check direct links, navigation, keyboard controls, playback while signed out, and whether to keep the noindex tag. Integrate through a branch of the existing repository once ready. Keep this starter's local Git history separate.
+In this checkout the frontend sits beside this file. Keep project notes and private files out of any deployment. The demo includes generated artwork, sample notes, sample montages and draft bio copy. Remove or replace them before public use. Replace the old Render reel URL with a durable source before switching the old site over. Check direct links, navigation, keyboard controls, playback while signed out, and whether to keep the noindex tag. Integrate through a branch of the existing repository once ready. Keep this starter's local Git history separate.
 
 ## Recent changes
 

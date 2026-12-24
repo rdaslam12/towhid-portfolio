@@ -51,8 +51,6 @@ a:hover,footer button:hover,.reel:hover,.filters button:hover{color:var(--red)}
 .reel svg{width:1.95rem;height:1.95rem;border:1px solid currentColor;border-radius:50%;padding:8px 7px 8px 8px}
 .reel:hover svg{background:var(--red);border-color:var(--red);color:var(--paper)}
 h1,h2{font:400 clamp(4rem,7.1vw,6rem)/1 Book,Georgia,serif;letter-spacing:-.055em}
-.home{height:100svh;min-height:600px;overflow-x:clip}
-.home main{flex:1;min-height:0;position:relative}
 .desk{position:absolute;inset:0 2vw;max-width:1950px;margin:auto;isolation:isolate}
 .identity{position:absolute;left:50%;top:49.3%;translate:-50% -50%;white-space:nowrap;pointer-events:none}
 .identity h1{font-size:min(8.05vw,13.8svh);letter-spacing:-.057em;line-height:1.08}
@@ -107,9 +105,9 @@ time{color:#696760;font-variant-numeric:tabular-nums}
 .ordered .printArea:before,.ordered .printArea:after{display:none}
 .ordered .media{aspect-ratio:1.55;max-height:22svh}
 .ordered .label{opacity:1;translate:-50% 9px}
-body:not(.home){padding-left:var(--rail-w)}
-body:not(.home) main{width:min(91%,1390px);margin:4.8rem auto 7rem}
-body:not(.home) footer{border-top:1px solid #ceccc4}
+body.project{padding-left:var(--rail-w)}
+.project main,.panel-content{width:min(91%,1390px);margin:4.8rem auto 7rem}
+footer{border-top:1px solid #ceccc4}
 .galleryHead,.breadcrumb,.info,.caption,.viewerTop,.details{display:flex;justify-content:space-between;align-items:center;gap:1rem}
 .galleryHead{align-items:baseline;margin-bottom:3rem}
 .galleryHead h1 span{color:var(--red)}
@@ -145,7 +143,7 @@ body:not(.home) footer{border-top:1px solid #ceccc4}
 .info b{color:var(--ink);font-size:1.1rem}
 .nextFilm{display:block;margin-top:5rem}
 .nextFilm em{display:block;font:italic 3.25rem Book;letter-spacing:-.04em}
-.about main{display:grid;grid-template-columns:42% 1fr;gap:9%;align-items:center}
+.about .panel-content{display:grid;grid-template-columns:42% 1fr;gap:9%;align-items:center}
 .aboutImage{position:relative;rotate:-3deg;box-shadow:0 8px 14px #0001}
 .aboutImage span{position:absolute;top:103%;left:0;font:1.6rem Note}
 .about article h1{font-size:clamp(3.5rem,6.8vw,7rem);margin-bottom:2.2rem}
@@ -182,3 +180,67 @@ dialog[open]{display:grid;grid-template-rows:10svh minmax(0,1fr) auto;animation:
 .pager button{min-height:42px}
 .pager button:hover{text-decoration:underline}
 
+
+/* Later panels paint over earlier sticky siblings in document order. */
+.portfolio main{isolation:isolate;overflow-anchor:none;overflow:clip}
+.portfolio main > section{
+  position:sticky;
+  top:min(0px,calc(100dvh - var(--panel-height,100dvh)));
+  min-height:100dvh;
+  background:var(--paper);
+  display:flex;
+  flex-direction:column;
+  padding-left:var(--rail-w);
+  outline:none;
+}
+.portfolio main > .home{height:100dvh;padding:0;background:#6d553b}
+.portfolio main > section > footer{flex-shrink:0}
+.portfolio main > section[inert]{pointer-events:none}
+.portfolio:has(.is-intro-active)::after,.portfolio[data-active="home"]::after{display:none}
+html:has(.is-intro-active),html:has(.ws-focused){overflow:hidden}
+@media(prefers-reduced-motion:reduce){
+  .portfolio main > section{position:relative;top:auto}
+}
+
+/* Full-height collections and single-screen information panels */
+.portfolio .panel-content{margin:auto}
+.portfolio .aboutImage img{height:min(48dvh,35vw);object-fit:contain}
+.portfolio .connectPage{margin:auto}
+.portfolio .projects .panel-content{width:100%;height:100dvh;position:relative;background:var(--paper);transition:background .45s}
+.filmStrip{height:100%;overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain;overflow-anchor:none}
+.filmTrack{height:100%;position:relative;overflow:clip}
+.filmTile{position:absolute;overflow:hidden;border-radius:14px;background:#181714}
+.filmTile img,.filmTile video{object-fit:contain}
+.filmTile button,.filmTile iframe{position:absolute;inset:0;width:100%;height:100%;border:none}
+.filmTile button:focus-visible{outline-offset:-4px}
+.filmTile button span,.filmClose{display:grid;place-items:center;background:#10100eb3;color:white;border-radius:50%}
+.filmTile button span{position:absolute;left:12px;bottom:12px;width:32px;height:32px;font-size:.78rem}
+.filmClose{position:absolute;top:6px;right:8px;width:44px;height:44px;z-index:4}
+.filmClose[hidden],.filmTile.focused button{display:none}
+.filmTile.returning{z-index:1}
+.filmTile.focused{z-index:2;border-radius:0}
+.filmTile iframe{background:black}
+.projects .panel-content.watching{background:#090908}
+.watching .filmStrip{overflow:hidden;touch-action:pinch-zoom}
+.watching .filmTile:not(.focused){opacity:.19}
+@media(prefers-reduced-motion:no-preference){
+  :is(.watching,.restoring) .filmTile{
+    transition-property:left,top,width,height,transform,opacity,border-radius;
+    transition-duration:.52s;transition-timing-function:var(--ease)
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .portfolio .projects .panel-content{transition:none}
+}
+
+/* Paper edges cast onto the desk and the preceding sheet. */
+.portfolio main > .about,
+.portfolio main > .connect{
+  box-shadow:0 0 36px #25170938;
+  background-image:linear-gradient(90deg,#6b492512,transparent 5%,transparent 96%,#6b492508);
+}
+.portfolio main > .connect{
+  background-color:#f3efe5;
+  background-image:linear-gradient(90deg,#74533226,transparent 1%,#fff8 1.4%,transparent 4%);
+}
+html:has(.portfolio main[inert]){overflow:hidden}

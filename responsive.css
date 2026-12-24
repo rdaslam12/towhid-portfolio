@@ -37,7 +37,7 @@
  .hint{display:none}
  .play{bottom:6px;left:6px}
  .play svg{width:12px;height:12px}
- body:not(.home) main{width:90%;margin:2.5rem auto 4rem}
+ .project main,.panel-content{width:90%;margin:2.5rem auto 4rem}
  .galleryHead{display:block;margin-bottom:1.4rem}
  .galleryHead h1,.project h1{font-size:clamp(3rem,13vw,5rem)}
  .filters{margin-top:.8rem;gap:1.29rem;font-size:.92rem}
@@ -48,7 +48,7 @@
  .list .caption{font:1.04rem DM}
  .list .caption small,.list .play{display:none}
  .list .media{width:23%}
- .about main{display:flex;flex-direction:column;gap:5rem}
+ .about .panel-content{display:flex;flex-direction:column;gap:5rem}
  .aboutImage{width:84%}
  .aboutImage img{height:33svh}
  .viewerBody{display:flex;flex-direction:column;justify-content:center;gap:1rem;min-height:0}
@@ -62,5 +62,35 @@
  .film span{padding:.8rem 1rem;font-size:.9rem}
 }
 @media(max-width:370px){.location i{display:none}#shuffle{border:0}.filters{gap:.9rem}}
-@media(max-height:600px) and (min-width:761px){.home{min-height:0}.home footer{height:60px}.ordered .media{max-height:18svh}}
+@media(max-height:600px) and (min-width:761px){.ordered .media{max-height:18svh}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:760px){
+ .portfolio .about .panel-content{gap:2.6rem;padding:1rem 0}
+ .portfolio .aboutImage{width:auto}
+ .portfolio .aboutImage img{height:min(26dvh,55vw)}
+ .portfolio .aboutImage span{font-size:1.12rem;white-space:nowrap}
+ .portfolio .about article h1,.portfolio .connectPage h1{font-size:clamp(2.2rem,11vw,4rem);margin-bottom:1rem}
+ .portfolio .about article p{line-height:1.42;margin-bottom:.7em}
+ .portfolio .about article div{gap:1.2rem;margin-top:1rem}
+ .portfolio .connectList li{flex-wrap:wrap;gap:.45rem;padding:.9rem 0}
+ .portfolio .connectList a{overflow-wrap:anywhere}
+ .portfolio .filmTile:not(.focused){border-radius:10px}
+}
+@media(max-height:700px){
+ .portfolio .aboutImage{display:none}
+ .portfolio .about .panel-content{display:block;max-width:48ch}
+ .portfolio .about article h1,.portfolio .connectPage h1{font-size:2.4rem;margin-bottom:.6rem}
+ .portfolio .about article p,.portfolio .connectNote{font-size:1rem;line-height:1.35;margin:.6rem 0}
+ .portfolio .about article div{margin-top:.8rem}
+ .portfolio .connectList li{padding:.45rem 0}
+}
+@media(min-height:570px) and (max-height:700px) and (max-width:760px){
+ .portfolio .about .panel-content{display:flex;gap:2rem}
+ .portfolio .aboutImage{display:block}
+ .portfolio .aboutImage img{height:19dvh}
+}
+@media(min-width:761px) and (min-height:390px) and (max-height:700px){
+ .portfolio .about .panel-content{display:grid;max-width:1150px;gap:6%}
+ .portfolio .aboutImage{display:block}
+ .portfolio .aboutImage img{height:54dvh}
+}

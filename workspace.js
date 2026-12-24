@@ -472,7 +472,6 @@
     const backgroundInteractive = new Set()
     let activeId = null
     let openerEl = null
-    let willChangeTimer = null
     let revealTimer = null
     let hideTimer = null
     let currentTransform = { tx: 0, ty: 0, scale: 1 }
@@ -555,15 +554,6 @@
       if (easing) {
         scene.style.setProperty('--ws-focus-easing', easing)
       }
-      if (!reduced && dur > 0) {
-        scene.style.willChange = 'transform'
-        window.clearTimeout(willChangeTimer)
-        willChangeTimer = window.setTimeout(() => {
-          scene.style.willChange = 'auto'
-        }, dur + 60)
-      } else {
-        scene.style.willChange = 'auto'
-      }
     }
 
     function computeTransform(entry) {
@@ -578,6 +568,8 @@
       if (!vw || !vh || !sw || !sh) {
         return { tx: 0, ty: 0, scale: 1 }
       }
+
+      if (entry.hooks.frame) return entry.hooks.frame(cfg, { vw, vh, sx, sy, sw, sh })
 
       const bounds = cfg.bounds || { x: 0.35, y: 0.35, w: 0.3, h: 0.3 }
       const objW = Math.max(1, bounds.w * sw)
@@ -790,7 +782,7 @@
     function setChromeHidden(hidden) {
       document.body.classList.toggle('ws-focused', hidden)
       viewport.classList.toggle('is-focused', hidden)
-      const headerEl = document.querySelector('.home header')
+      const headerEl = document.querySelector('header')
       if (headerEl) {
         if (hidden) headerEl.setAttribute('inert', '')
         else headerEl.removeAttribute('inert')
@@ -831,7 +823,7 @@
       if (el) backgroundInteractive.add(el)
     }
 
-    function focus(id, triggerEl) {
+    function focus(id, triggerEl, immediate = false) {
       const entry = targets.get(id)
       if (!entry) return
       if (activeId === id) return
@@ -854,7 +846,7 @@
       entryElements(entry).forEach(el => el.classList.add('is-focused'))
 
       const reduced = prefersReducedMotion()
-      const duration = reduced ? 0 : (entry.config.duration ?? 900)
+      const duration = reduced || immediate ? 0 : (entry.config.duration ?? 900)
       const easing = entry.config.easing || 'cubic-bezier(0.25, 0.85, 0.25, 1)'
       setSceneTransition(duration, easing)
       applyTransform(computeTransform(entry))
@@ -894,7 +886,7 @@
 
     function performZoomOut(prev) {
       const duration = prev?.config.duration ?? 900
-      const easing = prev?.config.easing || 'cubic-bezier(0.25, 0.85, 0.25, 1)'
+      const easing = prev?.config.exitEasing || prev?.config.easing || 'cubic-bezier(0.25, 0.85, 0.25, 1)'
 
       activeId = null
       delete viewport.dataset.focusedTarget
@@ -913,13 +905,13 @@
       openerEl = null
     }
 
-    function reset() {
+    function reset(immediate = false) {
       if (!activeId) return
       const prev = targets.get(activeId)
       const seq = ++transitionSeq
       clearPendingTransition()
 
-      if (hud && !hud.hidden && hud.classList.contains('is-visible') && !prefersReducedMotion()) {
+      if (!immediate && hud && !hud.hidden && hud.classList.contains('is-visible') && !prefersReducedMotion()) {
         hud.classList.remove('is-visible')
         hideTimer = window.setTimeout(() => {
           if (seq !== transitionSeq) return
@@ -1017,8 +1009,10 @@
     return items
   }
 
-  function renderWorkspace(container, config, helpers) {
+  function renderWorkspace(container, config, helpers, initiallyActive = true) {
     if (!container || !config) return
+    let active = initiallyActive
+    let cancelIntro = null
 
     const viewport = document.createElement('section')
     viewport.className = 'ws-viewport'
@@ -1237,7 +1231,6 @@
     videoEl.defaultMuted = true
     videoEl.volume = 0
     videoEl.loop = true
-    videoEl.autoplay = true
     videoEl.playsInline = true
     videoEl.setAttribute('muted', '')
     videoEl.setAttribute('playsinline', '')
@@ -1410,7 +1403,7 @@
             syncMuteStateUI()
           }
           // Maintain uninterrupted ambient loop when returning if user had paused during inspection
-          if (videoEl.paused && !dialogEl?.open && videoEl.getAttribute('src')) {
+          if (active && videoEl.paused && !dialogEl?.open && videoEl.getAttribute('src')) {
             videoEl.play().catch(() => {})
           }
         }
@@ -1446,7 +1439,7 @@
 
       videoEl.src = activeSourceQueue[0]
       videoEl.load()
-      if (shouldPlay) {
+      if (active && shouldPlay) {
         videoEl.play().catch(() => {})
       }
     }
@@ -1456,7 +1449,7 @@
         activeSourceIndex += 1
         videoEl.src = activeSourceQueue[activeSourceIndex]
         videoEl.load()
-        if (!dialogEl?.open) {
+        if (active && !dialogEl?.open) {
           videoEl.play().catch(() => {})
         }
       }
@@ -1499,7 +1492,7 @@
         videoEl.muted = true
         videoEl.volume = 0
         syncMuteStateUI()
-        if (dialogEl.open) {
+        if (!active || dialogEl.open) {
           videoEl.pause()
         } else if (videoEl.getAttribute('src')) {
           videoEl.play().catch(() => {})
@@ -1667,6 +1660,39 @@
       overlay.appendChild(steam)
     }
 
+    // The gallery stays at display resolution. The inverse scale below cancels
+    // the scene zoom at rest, with both transforms anchored at the hinge.
+    const laptop = document.createElement('div')
+    laptop.className = 'ws-laptop'
+    laptop.innerHTML = '<div class="ws-deck"></div><div class="ws-lid"></div>'
+    const lid = laptop.lastElementChild
+    stage.appendChild(laptop)
+
+    // Set the folded dimensions before the first click, including on portrait screens.
+    const rail = document.querySelector('header')
+    function sizeLaptop() {
+      const width = Math.round((viewport.clientWidth - rail.offsetWidth) * .945)
+      const height = Math.round(viewport.clientHeight * .92)
+      laptop.style.width = width + 'px'
+      laptop.style.height = height + 'px'
+      laptop.style.setProperty('--fold-ratio', width * .64 / height)
+      laptop.style.setProperty('--depth', width * 5.6 + 'px')
+    }
+
+    function frameLaptop(cfg, { vw, vh, sx, sy, sw, sh }) {
+      const scale = laptop.offsetWidth / (cfg.bounds.w * sw)
+      const hingeX = cfg.target.x * sw
+      const hingeY = cfg.target.y * sh
+      laptop.style.left = hingeX + 'px'
+      laptop.style.top = hingeY + 'px'
+      laptop.style.transform = `translate(-50%, -100%) scale(${1 / scale})`
+      return {
+        tx: rail.offsetWidth / 2 - scale * (sx + hingeX - vw / 2),
+        ty: Math.round(vh * .95) - vh / 2 - scale * (sy + hingeY - vh / 2),
+        scale
+      }
+    }
+
     // 5d. Hover-only objects (no zoom, no click dialogs, default cursor)
     ;(config.hoverOnly || []).forEach(item => {
       const el = document.createElement('div')
@@ -1714,7 +1740,7 @@
           item.id,
           el,
           item.focus,
-          {},
+          item.id === 'desk-laptop' ? { frame: frameLaptop } : {},
           {
             rect: item.rect,
             title: item.title || item.label,
@@ -1825,7 +1851,7 @@
       introSeen = sessionStorage.getItem(INTRO_SESSION_KEY) === '1'
     } catch (_) {}
 
-    if (!introSeen) {
+    if (active && !introSeen) {
       try {
         sessionStorage.setItem(INTRO_SESSION_KEY, '1')
       } catch (_) {}
@@ -1879,6 +1905,7 @@
         viewport.classList.remove('is-intro-active')
         overlay.removeAttribute('inert')
         cover.remove()
+        cancelIntro = null
       }
 
       const onWheel = e => {
@@ -1933,6 +1960,11 @@
         window.clearTimeout(wheelResetTimer)
       }
 
+      cancelIntro = () => {
+        detachListeners()
+        finishIntro()
+      }
+
       function dismissIntro() {
         if (introDismissed) return
         introDismissed = true
@@ -1976,7 +2008,7 @@
       if (e.target === viewport || e.target === scene) closePopover()
     })
     document.addEventListener('keydown', e => {
-      if (e.key !== 'Escape') return
+      if (!active || e.key !== 'Escape') return
       if (dialogEl?.open) return
       if (focusController.isFocused()) {
         e.preventDefault()
@@ -1994,6 +2026,7 @@
     container.appendChild(viewport)
 
     const refreshAll = () => {
+      sizeLaptop()
       drawSeamlessEdgeBackdrop(edgeCanvas, viewport, stage, photo, brand)
       focusController.refreshLayout()
     }
@@ -2006,8 +2039,36 @@
     }
     requestAnimationFrame(refreshAll)
 
-    selectDefaultReel()
+    if (active) selectDefaultReel()
     window.workspaceFocus = focusController
+    return {
+      mountFilms(panel) {
+        sizeLaptop()
+        panel.inert = true
+        lid.appendChild(panel)
+      },
+      openFilms(initial) {
+        focusController.focus('desk-laptop', document.activeElement, initial)
+        lid.firstElementChild.inert = false
+        overlay.inert = true
+      },
+      deactivate() {
+        active = false
+        cancelIntro?.()
+        closePopover()
+        focusController.reset(true)
+        videoEl.pause()
+        videoEl.muted = true
+        videoEl.volume = 0
+      },
+      activate() {
+        lid.firstElementChild.inert = true
+        overlay.inert = false
+        focusController.reset()
+        active = true
+        selectDefaultReel()
+      }
+    }
   }
 
   window.createWorkspaceFocusController = createWorkspaceFocusController

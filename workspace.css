@@ -14,49 +14,12 @@
   font-display: swap;
 }
 
-@font-face {
-  font-family: 'Trobosh';
-  src:
-    url('fonts/Trobosh.woff2') format('woff2'),
-    url('fonts/Trobosh.ttf') format('truetype'),
-    url('fonts/Trobosh.otf') format('opentype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-.home {
-  width: 100%;
-  height: 100dvh;
-  min-height: 0;
-  overflow: hidden;
-  background: #6d553b;
-}
-
-.home::after {
-  display: none;
-}
-
-.home main {
-  position: fixed;
-  inset: 0;
-  flex: none;
-  padding: 0;
-  margin: 0;
-  z-index: 1;
-  overflow: hidden;
-}
-
-.home footer {
-  display: none;
-}
-
 /* Fade out navigation during cinematic workspace focus */
-.home header {
+.portfolio header {
   transition: opacity 0.45s cubic-bezier(0.25, 0.85, 0.25, 1);
 }
 
-.home.ws-focused header {
+.portfolio.ws-focused header {
   opacity: 0;
   pointer-events: none;
 }
@@ -96,6 +59,8 @@
   display: grid;
   place-items: center;
   transform-origin: 50% 50%;
+  /* Keep the camera raster stable between the push-in and pull-back. */
+  will-change: transform;
   transform: translate3d(0px, 0px, 0) scale(1);
   transition: transform var(--ws-focus-duration) var(--ws-focus-easing);
 }
@@ -130,6 +95,8 @@
 }
 
 .ws-photo {
+  /* Keep the static photograph separate from repainting desk elements. */
+  will-change: transform;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1303,7 +1270,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ws-scene,
-  .home header,
+  .portfolio header,
   .ws-brand,
   .ws-intro-cover,
   .ws-intro-cta,
@@ -1320,5 +1287,160 @@
 
   .ws-steam-wisp {
     animation: none !important;
+  }
+}
+
+/* Home stays pinned through the Films scroll stop. */
+.portfolio main > .home {
+  position: sticky;
+  top: 0;
+  margin-bottom: 100dvh;
+}
+
+.portfolio[data-active="films"]::after { display: none }
+.ws-viewport[data-focused-target="desk-laptop"] .ws-brand { opacity: 0 }
+.ws-stage::after {
+  content: "";
+  position: absolute;
+  /* Cover the camera frame without rasterizing a 100vmax shadow. */
+  inset: 50% auto auto 50%;
+  width: 100vw;
+  height: 100dvh;
+  translate: -50% -50%;
+  z-index: 19;
+  pointer-events: none;
+  background: #100d0b;
+  opacity: 0;
+  transition: opacity calc(var(--ws-focus-duration) * .75);
+}
+[data-focused-target="desk-laptop"] .ws-stage::after { opacity: .47 }
+
+.ws-laptop {
+  position: absolute;
+  z-index: 20;
+  transform-origin: bottom center;
+  perspective: var(--depth);
+  perspective-origin: bottom center;
+  visibility: hidden;
+  transition: visibility 0s var(--ws-focus-duration);
+  --hinge-ease: cubic-bezier(.78,0,.6,1);
+  --hinge-time: calc(var(--ws-focus-duration) * .72);
+  --bezel: clamp(7px, 1.05vmin, 16px);
+  --corner: clamp(13px, 2.7vmin, 32px);
+}
+
+[data-focused-target="desk-laptop"] .ws-laptop {
+  visibility: visible;
+  transition-delay: 0s;
+  --hinge-ease: cubic-bezier(.4,0,.22,1);
+}
+
+.ws-lid {
+  position: absolute;
+  inset: 0;
+  transform-origin: bottom center;
+  transform-style: preserve-3d;
+  rotate: x -108deg;
+  transform: scaleY(var(--fold-ratio));
+  /* Keep the photographed aspect ratio until the lid has cleared the desk. */
+  transition:
+    rotate var(--hinge-time) var(--hinge-ease) calc(var(--ws-focus-duration) - var(--hinge-time)),
+    transform calc(var(--ws-focus-duration) * .48) ease-in-out calc(var(--ws-focus-duration) * .25);
+}
+
+[data-focused-target="desk-laptop"] .ws-lid {
+  rotate: x 0deg;
+  transform: scaleY(1);
+  transition-delay: 0s, calc(var(--ws-focus-duration) * .27);
+}
+
+/* The outside of the moving lid carries the stickers from the original shot. */
+.ws-lid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: rotateX(180deg);
+  backface-visibility: hidden;
+  border-radius: 2%;
+  background: url('assets/workspace/workspace.webp') 51.85% 93.3% / 470% 1320%;
+  box-shadow: inset 0 0 0 2px #65605a;
+}
+
+.ws-deck {
+  position: absolute;
+  top: 99.7%;
+  left: -6.5%;
+  width: 113%;
+  aspect-ratio: 5;
+  clip-path: polygon(5.5% 0,94.5% 0,100% 98%,99.6% 100%,.4% 100%,0 98%);
+  background: linear-gradient(180deg,#151517,#595859 14%,#393739 85%,#716d69 98%,#302f31);
+}
+
+.ws-deck::before {
+  content: "";
+  position: absolute;
+  inset: 6% 10% 29%;
+  transform: perspective(1300px) rotateX(43deg);
+  transform-origin: center top;
+  border: 2px solid #302f30;
+  border-radius: 1% / 7%;
+  box-shadow: inset 0 2px 6px #151516, 0 1px 1px #85817c;
+  background: #353336 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30' preserveAspectRatio='none'%3E%3Crect x='1' y='1' width='58' height='28' rx='5' fill='%230a0a0c'/%3E%3Crect x='2' y='1' width='56' height='25' rx='4' stroke='%23434244' fill='%2319181b'/%3E%3Cpath d='M26 14h8m-6-2v4m4-4v4' stroke='%2387827f'/%3E%3C/svg%3E") 0 0 / calc(100% / 15) calc(100% / 6);
+}
+
+.ws-deck::after {
+  content: "";
+  position: absolute;
+  inset: 62% 35% 5%;
+  border: 1px solid #252324;
+  border-radius: 3%;
+}
+
+.ws-lid > .projects {
+  position: absolute;
+  inset: 0;
+  padding: calc(var(--bezel) * 1.65) var(--bezel) calc(var(--bezel) * 2);
+  border-radius: var(--corner) var(--corner) 7px 7px;
+  background: linear-gradient(116deg,#262628,#080809 28%,#050506 75%,#141415);
+  border: 2px solid #777471;
+  box-shadow: inset 0 0 0 2px #161617, 0 4px 20px #0009;
+  backface-visibility: hidden;
+  outline: none;
+}
+
+.ws-lid > .projects::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(.82 * var(--bezel));
+  transform: translate(-50%, -50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(at 40% 32%, #34415a, #0a0a0c 59%);
+  box-shadow: 0 0 0 2px #151516;
+}
+
+.portfolio .ws-lid .projects .panel-content {
+  height: 100%;
+  background: #090909;
+  overflow: clip;
+  border-radius: calc(var(--corner) - var(--bezel)) calc(var(--corner) - var(--bezel)) 2px 2px;
+  opacity: 0;
+  transition: opacity calc(var(--ws-focus-duration) * .23) ease calc(var(--ws-focus-duration) * .39);
+}
+
+.portfolio [data-focused-target="desk-laptop"] .projects .panel-content {
+  opacity: 1;
+  transition-delay: calc(var(--ws-focus-duration) * .38);
+}
+
+@media (orientation: portrait) {
+  /* Let the display reach portrait proportions before the gallery lights up. */
+  .portfolio .ws-lid .projects .panel-content {
+    transition-delay: calc(var(--ws-focus-duration) * .24);
+  }
+  .portfolio [data-focused-target="desk-laptop"] .projects .panel-content {
+    transition-delay: calc(var(--ws-focus-duration) * .53);
   }
 }

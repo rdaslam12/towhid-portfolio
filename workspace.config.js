@@ -53,6 +53,7 @@
       offset: opts.offset || { x: 0, y: 0 },
       duration: opts.duration ?? FOCUS_DURATION,
       easing: opts.easing || FOCUS_EASING,
+      exitEasing: opts.exitEasing,
       captionPlacement: opts.captionPlacement || 'above',
       behavior: {
         hideChrome: true,
@@ -605,12 +606,12 @@
       {
         id: 'desk-laptop',
         zone: 'desk',
-        label: 'One MacBook',
+        label: 'Open Films on the MacBook',
         title: 'One MacBook',
         description:
           "Everything you see here was edited on a single 16GB MacBook. I'll probably upgrade soon, but that depends on whether your next project can finally make it give up. Good luck.",
         project: null,
-        action: null,
+        action: { type: 'navigate', href: '#films' },
         glow: {
           polygon: [
             [0.08, 0.1],
@@ -623,10 +624,13 @@
           color: '255 242 214'
         },
         rect: deskLaptopRect,
-        focus: makeObjectFocus(deskLaptopRect, {
-          zoom: 2.15,
-          offset: { x: 0, y: 0.22 },
-          captionPlacement: 'above'
+        focus: makeObjectFocus(normRect(797, 931, 1179, 931), {
+          // Back edge of the closed computer in the desk photograph.
+          target: { x: 988 / W, y: 931 / H },
+          duration: 1550,
+          easing: 'cubic-bezier(.54,.04,.24,1)',
+          exitEasing: 'cubic-bezier(.76,0,.46,.96)',
+          behavior: { hideChrome: false, showCaption: false }
         })
       },
       {
